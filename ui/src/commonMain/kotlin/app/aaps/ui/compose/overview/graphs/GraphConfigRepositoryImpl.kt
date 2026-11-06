@@ -128,7 +128,11 @@ class GraphConfigRepositoryImpl(
                 if (type == SeriesType.IOB) continue
                 if (type !in series) series.add(type)
             }
-            return series.take(2)
+            // ISF companion series (AutoISF factor breakdown) share one axis and may exceed 2 —
+            // mirrors the exception in GraphsSection's toggle logic. Without this, any companion
+            // graph with >2 series gets silently truncated back to 2 on every config reload
+            // (app restart, restore/import) even though the UI happily let it grow past 2.
+            return if (series.isNotEmpty() && series.all { it in GraphConfig.ISF_COMPANION_TYPES }) series else series.take(2)
         }
 
         fun fromJson(json: String): GraphConfig {

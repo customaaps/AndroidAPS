@@ -55,7 +55,7 @@ class JSONObjectExtTest {
         val prefs = mock<Preferences>()
         whenever(prefs.get(IntKey.OverviewCarbsButtonIncrement1)).thenReturn(7)
         whenever(prefs.get(DoubleKey.OverviewInsulinButtonIncrement1)).thenReturn(2.5)
-        whenever(prefs.get(UnitDoubleKey.OverviewLowMark)).thenReturn(80.0)
+        whenever(prefs.getRaw(UnitDoubleKey.OverviewLowMark)).thenReturn(80.0)
         whenever(prefs.get(StringNonKey.QuickWizard)).thenReturn("qw")
         whenever(prefs.get(BooleanNonKey.GeneralSetupWizardProcessed)).thenReturn(true)
 

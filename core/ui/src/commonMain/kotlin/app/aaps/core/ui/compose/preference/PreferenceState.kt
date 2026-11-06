@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import app.aaps.core.data.format.NumberFormat
 import app.aaps.core.data.format.NumberFormatPlatform
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.BooleanNonPreferenceKey
@@ -640,7 +641,9 @@ class UnitDoublePreferenceState(
         setSharedStringState(sharedStates, "unit_display:${key.key}", newValue)
         // Convert from display units back to mg/dL for storage
         val displayDouble = newValue.toDoubleOrNull() ?: return
-        val mgdlValue = profileUtil.convertToMgdlDetect(displayDouble)
+        // Explicit conversion: a small offset (e.g. 0.1 mmol/L = 1.8 mg/dL) is below the threshold
+        // where unit guessing would call the stored mg/dL value mmol/L.
+        val mgdlValue = profileUtil.convertToMgdl(displayDouble, profileUtil.units)
         preferences.put(key, mgdlValue)
     }
 }
@@ -653,8 +656,10 @@ class UnitDoublePreferenceState(
  * the row would flicker between them as edits arrived.
  */
 private fun formatUnitDoubleForDisplay(profileUtil: ProfileUtil, storedValue: Double): String {
-    val displayValue = profileUtil.valueInCurrentUnitsDetect(storedValue)
-    val isMgdl = displayValue == storedValue || (storedValue > 0 && displayValue / storedValue > 0.9)
+    val displayValue = profileUtil.fromMgdlToUnits(storedValue)
+    // The units are a profile setting, not a property of the number: a stored 0 is 0 in both units,
+    // and comparing the converted value with the stored one mislabels small offsets as mg/dL.
+    val isMgdl = profileUtil.units == GlucoseUnit.MGDL
     val precision = if (isMgdl) 0 else 1
     // SEPARATOR_DOT, not the locale separator: this string is parsed back as a number when edited.
     return NumberFormat.withDecimalsHalfUp(precision).format(displayValue, NumberFormatPlatform.SEPARATOR_DOT)

@@ -31,6 +31,40 @@ enum class BooleanKey(
 ) : BooleanPreferenceKey {
 
     GeneralSimpleMode(key = "simple_mode", defaultValue = true, title = KeysStrings.pref_title_simple_mode, sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)),
+    EngineeringMode(
+        key = "force_engineering_mode", defaultValue = false,
+        title = KeysStrings.enable_engineering_mode,
+        summary = KeysStrings.enable_engineering_mode_summary,
+        platforms = AppPlatform.ANDROID_ONLY
+    ),
+    ApsIgnoreBgSource(
+        key = "ignore_bg_source", defaultValue = false,
+        title = KeysStrings.ignore_bg_source,
+        summary = KeysStrings.ignore_bg_source_summary,
+        platforms = AppPlatform.ANDROID_ONLY,
+        showInNsClientMode = false, showInPumpControlMode = false
+    ),
+    DisableUpdatesChecker(
+        key = "skip_updates_check", defaultValue = false,
+        title = KeysStrings.disable_updates_checker,
+        summary = KeysStrings.disable_updates_checker_summary,
+        platforms = AppPlatform.ANDROID_ONLY
+    ),
+    ApsLoopAtNativeCadence(
+        key = "loop_at_native_cadence", defaultValue = false,
+        title = KeysStrings.loop_native_cadence_title, summary = KeysStrings.loop_native_cadence_summary,
+        showInNsClientMode = false, showInPumpControlMode = false
+    ),
+    ApsUseDynamicCarbRatio(
+        key = "use_dynamic_carb_ratio", defaultValue = false,
+        title = KeysStrings.dynamic_cr_enabled, summary = KeysStrings.dynamic_cr_enabled_summary,
+        showInNsClientMode = false, showInPumpControlMode = false
+    ),
+    ApsDynamicCrUseCustomPeakTime(
+        key = "dynamic_cr_use_custom_peak_time", defaultValue = false,
+        title = KeysStrings.dynamic_cr_custom_peak,
+        dependency = ApsUseDynamicCarbRatio
+    ),
     GeneralInsulinConcentration(
         key = "insulin_concentration_enabled", defaultValue = false, title = KeysStrings.pref_title_insulin_concentration, summary = KeysStrings.pref_summary_insulin_concentration,
         defaultedBySM = true,
@@ -45,6 +79,11 @@ enum class BooleanKey(
     OverviewKeepScreenOn(
         key = "keep_screen_on", defaultValue = false, title = KeysStrings.pref_title_keep_screen_on, summary = KeysStrings.pref_summary_keep_screen_on,
         calculatedDefaultValue = true, platforms = setOf(AppPlatform.Android, AppPlatform.Ios)
+    ),
+    OverviewTempBasalAsPercent(
+        key = "overview_temp_basal_as_percent", defaultValue = false,
+        title = KeysStrings.pref_title_overview_temp_basal_as_percent,
+        summary = KeysStrings.pref_summary_overview_temp_basal_as_percent
     ),
     OverviewShowTreatmentButton(key = "show_treatment_button", defaultValue = false, title = KeysStrings.pref_title_show_treatment_button, defaultedBySM = true),
     OverviewShowWizardButton(key = "show_wizard_button", defaultValue = true, title = KeysStrings.pref_title_show_wizard_button, defaultedBySM = true),
@@ -159,6 +198,23 @@ enum class BooleanKey(
         hideParentScreenIfHidden = true,
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
+    ApsDynIsfUseProfileSens(
+        "dynisf_use_profile_sens",
+        false,
+        KeysStrings.pref_title_aps_dynisf_use_profile_sens,
+        KeysStrings.pref_summary_aps_dynisf_use_profile_sens,
+        dependency = ApsUseDynamicSensitivity,
+        sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
+    ),
+    ApsDynIsfProfilePercentage(
+        "dynisf_use_profile_percentage",
+        true,
+        KeysStrings.dynisf_use_profile_percentage,
+        defaultedBySM = true,
+        dependency = ApsUseDynamicSensitivity,
+        visibility = ElementVisibility { !it.preferences.get(ApsDynIsfUseProfileSens) },
+        sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
+    ),
     ApsDynIsfAdjustSensitivity(
         "dynisf_adjust_sensitivity",
         false,
@@ -216,6 +272,11 @@ enum class BooleanKey(
     AutotuneAdditionalLog("autotune_additional_log", false, KeysStrings.pref_title_autotune_additional_log),
 
     SmsAllowRemoteCommands("smscommunicator_remotecommandsallowed", false, KeysStrings.pref_title_sms_allow_remote_commands),
+    SmsEnableOtp(
+        "smscommunicator_enable_otp", true,
+        KeysStrings.smscommunicator_otp_enabled, KeysStrings.smscommunicator_otp_enabled_summary,
+        platforms = AppPlatform.ANDROID_ONLY, dependency = SmsAllowRemoteCommands
+    ),
     SmsReportPumpUnreachable("smscommunicator_report_pump_unreachable", true, KeysStrings.pref_title_sms_report_pump_unreachable, KeysStrings.pref_summary_sms_report_pump_unreachable),
 
     VirtualPumpStatusUpload("virtualpump_uploadstatus", false, KeysStrings.pref_title_virtual_pump_status_upload, showInNsClientMode = false),
@@ -284,6 +345,51 @@ enum class BooleanKey(
 
     SiteRotationManagePump("site_rotation_manage_pump", defaultValue = false, title = KeysStrings.pref_title_site_rotation_manage_pump, sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)),
     SiteRotationManageCgm("site_rotation_manage_cgm", defaultValue = false, title = KeysStrings.pref_title_site_rotation_manage_cgm, sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)),
+
+    NightMode("night_mode", false, KeysStrings.pref_title_night_mode, sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)),
+    NightModeWithCOB(
+        "night_mode_cob", true, KeysStrings.pref_title_night_mode_cob,
+        dependency = NightMode, sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
+    ),
+    NightModeLowTT(
+        "night_mode_low_tt", true, KeysStrings.pref_title_night_mode_lowtt,
+        dependency = NightMode, sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
+    ),
+
+    FslCalibrationTrigger("calibration_stops_SMB", false, title = KeysStrings.calibration_stops_smb_title, defaultedBySM = true),
+    FslCalibrationEnd("calibration_end", false, title = KeysStrings.calibration_enable_smb_title, defaultedBySM = true),
+    ApsAutoIsfUseDynamicCrInCalculations(
+        "autoisf_use_dynamic_cr_in_calculations", false,
+        title = KeysStrings.pref_title_aps_autoisf_use_dynamic_cr_in_calculations,
+        summary = KeysStrings.pref_summary_aps_autoisf_use_dynamic_cr_in_calculations
+    ),
+    ActivityMonitorDetection("activity_detection", false, title = KeysStrings.pref_title_aps_activity_detection, defaultedBySM = true),
+    ApsAutoIsfUseActivityClassifier(
+        "autoisf_use_activity_classifier", true,
+        title = KeysStrings.pref_title_aps_autoisf_use_activity_classifier,
+        summary = KeysStrings.pref_summary_aps_autoisf_use_activity_classifier,
+        defaultedBySM = true, dependency = ActivityMonitorDetection
+    ),
+    ApsAutoIsfUseActivityTargetOffset(
+        "autoisf_use_activity_target_offset", false,
+        title = KeysStrings.pref_title_aps_autoisf_use_activity_target_offset,
+        summary = KeysStrings.pref_summary_aps_autoisf_use_activity_target_offset,
+        defaultedBySM = true, dependency = ApsAutoIsfUseActivityClassifier
+    ),
+    ActivityMonitorOvernight(
+        "ignore_inactivity_overnight", true,
+        title = KeysStrings.ignore_inactivity_overnight_title,
+        summary = KeysStrings.ignore_inactivity_overnight_summary,
+        defaultedBySM = true, dependency = ActivityMonitorDetection
+    ),
+    ActivityMonitorStepsActive("steps_activity_detected", false, title = KeysStrings.steps_activity_detected_title, defaultedBySM = true),
+    ActivityMonitorStepsInactive("steps_inactivity_detected", false, title = KeysStrings.steps_inactivity_detected_title, defaultedBySM = true),
+    ActivityMonitorShowStepsFromSmartphone(
+        "steps_graph_from_smartphone", true,
+        title = KeysStrings.steps_graph_from_smartphone_title,
+        summary = KeysStrings.steps_graph_from_smartphone_summary,
+        defaultedBySM = true
+    ),
 
     ;
 

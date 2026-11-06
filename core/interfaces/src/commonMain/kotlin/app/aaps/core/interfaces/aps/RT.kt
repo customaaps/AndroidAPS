@@ -44,8 +44,89 @@ data class RT(
     var variable_sens: Double? = null,
     var isfMgdlForCarbs: Double? = null, // used to pass to AAPS client
 
+    // Display-only snapshot from this calculation. Optional for older stored/device-status results.
+    var profileIsfMgdl: Double? = null,
+    var effectiveIsf: Double? = null,
+    var profileCarbRatio: Double? = null,
+    var carbRatio: Double? = null,
+
+    var carbRatioReason: String? = null,
+    var boostTier: String? = null,
+    var boostV5_active: Boolean? = null,
+    var boostV5_state: String? = null,
+    // Current Boost V5 cycle telemetry for overview presentation and device status.
+    var boostV5_score: Double? = null,
+    var boostV5_age: Int? = null,
+    var boostV5_budget: Double? = null,
+    var boostV5_actionMult: Double? = null,
+    var boostV5_finalDose: Double? = null,
+    var boostActive: Boolean? = null,
+    var fastCarbProtection: Boolean? = null,
+    var dynamicISF: Double? = null,
+    var predictionISF: Double? = null,
+    var sensNormalTarget: Double? = null,
+    var tdd: Double? = null,
+    var tddRatio: Double? = null,
+    var insulinReqPctEffective: Double? = null,
+    var deltaAcceleration: Double? = null,
+    var boostProfileSwitch: Int? = null,
+    var mlHypoRisk: Double? = null,
+    var mlMealLikely: Double? = null,
+    var minGuardBG: Double? = null,
+    var minGuardBGSource: String? = null,
+    var boostVersion: String? = null,
+    // Counterfactual diagnostics. No engine or Loop reads these to size a dose.
+    var isfShadow_ratioRaw: Double? = null,
+    var isfShadow_ratioEma: Double? = null,
+    var isfShadow_warmup: Double? = null,
+    var isfShadow_variableSens: Double? = null,
+    var isfShadow_deltaPct: Double? = null,
+    var isfShadow_insulinReq: Double? = null,
+    var isfShadow_microBolus: Double? = null,
+    var boostVwa_blend: Double? = null,
+    var boostVwa_projection: Double? = null,
+    var boostVwa_expected: Double? = null,
+    var boostVwa_delivered: Double? = null,
+    var boostVwa_dayFraction: Double? = null,
+    var boostVwa_calibratedTdd: Double? = null,
+    var boostVwa_curveDays: Int? = null,
+    var boostVwa_usedPrevDay: Boolean? = null,
+
     var consoleLog: MutableList<String>? = null,
-    var consoleError: MutableList<String>? = null
+    var consoleError: MutableList<String>? = null,
+
+    // Source activity-load shadow: diagnostics only, never applied to dosing.
+    var boostActivityLoad_baselineSteps: Int? = null,
+    var boostActivityLoad_lastDaySteps: Int? = null,
+    var boostActivityLoad_ratio: Double? = null,
+    var boostActivityLoad_wouldDeltaIsfPct: Double? = null,
+    var boostActivityLoad_source: String? = null,
+    var boostActivitySource_resolved: String? = null,
+    var boostActivitySource_states: String? = null,
+    var boostActivitySource_bridge: String? = null,
+    var boostActivityLoad_stepsToday: Int? = null,
+    var boostActivityLoad_stepsSource: String? = null,
+    var boostActivityLoad_intradayRatio: Double? = null,
+    var boostActivityLoad_intradayDeltaIsfPct: Double? = null,
+
+    // HR telemetry
+    var hrBpmLatest: Double? = null,                 // most recent HR reading at cycle time
+    var hrBpmAvg5m: Double? = null,                  // duration-weighted average over last 5 min
+    var hrBpmAvg15m: Double? = null,                 // duration-weighted average over last 15 min
+    var hrReadingsCount15m: Int? = null,             // number of HR records seen in 15-min window
+    var hrSource_resolved: String? = null,           // live HR source: garmin | worn:<model> | hc | null if feed died
+    var hrSource_states: String? = null,             // per-source "src(fresh,count,ageMin)", best-trust first
+
+    // Sleep state + learning
+    var sleepState: String? = null,                  // AWAKE | PRE_SLEEP | SLEEPING
+    var sleepStateEnteredAtMs: Long? = null,         // when current sleep state was entered (UTC ms)
+    var sleepEntryReason: String? = null,            // "hr" | "drought" while SLEEPING; null otherwise
+    var sleepLearnedStartMin: Int? = null,           // circular-mean sleep-onset clock-min (0..1439)
+    var sleepLearnedWakeMin: Int? = null,            // circular-mean wake clock-min (0..1439)
+    var sleepLearnedDurationMin: Int? = null,        // mean sleep duration (min)
+    var sleepLearnedSessionCount: Int? = null,       // sessions in 28-day window
+    var hrLearnedRestingBpm: Int? = null,            // true resting (deep-sleep floor)
+    var hrLearnedDaytimeBpm: Int? = null,            // active-baseline (used by exercise calcs)
 ) {
 
     fun serialize() = Json.encodeToString(serializer(), this)
@@ -116,3 +197,5 @@ data class RT(
         fun deserialize(jsonString: String) = serializer.decodeFromString(serializer(), jsonString)
     }
 }
+
+

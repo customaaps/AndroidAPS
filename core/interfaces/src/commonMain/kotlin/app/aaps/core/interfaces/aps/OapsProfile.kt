@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class OapsProfile(
-    var dia: Double, // AMA only
+    var dia: Double, // Captured insulin DIA in hours; only AMA uses it in determine-basal.
     var min_5m_carbimpact: Double, // AMA only
     var max_iob: Double,
     var max_daily_basal: Double,
@@ -47,5 +47,6 @@ data class OapsProfile(
     //DynISF only
     var variable_sens: Double,
     var insulinDivisor: Int,
-    var TDD: Double
+    var TDD: Double,
+    var use_TDD_for_predictions: Boolean = true
 )

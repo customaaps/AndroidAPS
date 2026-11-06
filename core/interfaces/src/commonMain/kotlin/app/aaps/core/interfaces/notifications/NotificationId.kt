@@ -250,10 +250,39 @@ enum class NotificationId(
     // The Combo gave the bolus, but its history also had boluses that AAPS did not know about. Its own id,
     // so that it does not replace the low reservoir warning of the same bolus on COMBO_PUMP_ALARM (#5379).
     // Appended at the END for the same reason as above.
-    COMBO_UNKNOWN_BOLUS(URGENT, PUMP);
+    COMBO_UNKNOWN_BOLUS(URGENT, PUMP),
+
+    // Append: persisted notification ordinals must stay stable.
+    BOOST_HR_FEED_DARK(LOW, SYSTEM),
+    BOOST_AUTOCONFIG(INFO, SYSTEM),
+    BOOST_NEED_WATCH(INFO, SYSTEM),
+
+    // Append to retain existing persisted notification ordinals.
+    APEX_ALARM_01(URGENT, PUMP),
+    APEX_ALARM_02(URGENT, PUMP),
+    APEX_ALARM_03(URGENT, PUMP),
+    APEX_ALARM_04(URGENT, PUMP),
+    APEX_ALARM_05(URGENT, PUMP),
+    APEX_ALARM_06(URGENT, PUMP),
+    APEX_ALARM_07(URGENT, PUMP),
+    APEX_ALARM_08(URGENT, PUMP),
+    APEX_ALARM_09(URGENT, PUMP),
+    APEX_ALARM_10(URGENT, PUMP),
+    APEX_ALARM_OVERFLOW(URGENT, PUMP),
+    APEX_RESERVOIR_LOW(NORMAL, PUMP),
+    APEX_RESERVOIR_CRITICAL(URGENT, PUMP),
+    APEX_PERMISSION_MISSING(NORMAL, PUMP),
+    APEX_PUMP_LINK_LOST(NORMAL, PUMP),
+    APEX_BLUETOOTH_OFF(NORMAL, PUMP),
+    APEX_BOLUS_UNCONFIRMED(URGENT, PUMP),
+    APEX_PASSWORD_REJECTED(NORMAL, PUMP),
+    APEX_BOLUS_UNCONFIRMED_SMB(NORMAL, PUMP),
+    APEX_PUMP_LOCKED(URGENT, PUMP),
+    APEX_INVALID_OBJECT(URGENT, PUMP);
 
     companion object {
 
         fun fromOrdinal(ordinal: Int): NotificationId? = entries.getOrNull(ordinal)
     }
 }
+

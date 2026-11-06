@@ -1273,4 +1273,15 @@
     <string name="units_sec">sec</string>
     <string name="units_years">y</string>
     <string name="prefs_range_title">Range for visualization</string>
+    <string name="cr_short">CR</string>
+    <string name="cr_profile">Profile CR: %1$.1f g/U</string>
+    <string name="cr_used">CR used: %1$.1f g/U</string>
+    <string name="overview_profile_to_used">%1$s: profile %2$s; used %3$s</string>
+    <string name="acceIsf_shortname">acISF</string>
+    <string name="bgIsf_shortname">bgISF</string>
+    <string name="ppIsf_shortname">ppISF</string>
+    <string name="driftIsf_shortname">drISF</string>
+    <string name="duraIsf_shortname">duISF</string>
+    <string name="finalIsf_shortname">fISF</string>
+    <string name="iobThEffective_shortname">IOBth</string>
 </resources>

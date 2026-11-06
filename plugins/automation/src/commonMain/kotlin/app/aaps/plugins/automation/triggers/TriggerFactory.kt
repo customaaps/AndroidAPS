@@ -71,6 +71,8 @@ class TriggerFactory(
         TriggerTimeRange::class.simpleName          -> TriggerTimeRange(deps)
         TriggerWifiSsid::class.simpleName           -> triggerWifiSsid()
         TriggerStepsCount::class.simpleName         -> TriggerStepsCount(deps)
+        TriggerCycleDay::class.simpleName           -> TriggerCycleDay(deps)
+        TriggerCyclePhase::class.simpleName         -> TriggerCyclePhase(deps)
 
         else                                        -> null
     }

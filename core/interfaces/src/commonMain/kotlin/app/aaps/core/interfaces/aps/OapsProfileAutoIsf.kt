@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class OapsProfileAutoIsf(
-    var dia: Double, // AMA only
+    var dia: Double, // Captured insulin DIA in hours; only AMA uses it in determine-basal.
     var min_5m_carbimpact: Double, // AMA only
     var max_iob: Double,
     var max_daily_basal: Double,
@@ -13,7 +13,19 @@ data class OapsProfileAutoIsf(
     var max_bg: Double,
     var target_bg: Double,
     var carb_ratio: Double,
+    var variable_carb_ratio: Double? = null,
     var sens: Double,
+    // Activity monitor
+    val activity_detection: Boolean? = false,
+    val recent_steps_5_minutes: Int? = 0,
+    val recent_steps_10_minutes: Int? = 0,
+    val recent_steps_15_minutes: Int? = 0,
+    val recent_steps_30_minutes: Int? = 0,
+    val recent_steps_60_minutes: Int? = 0,
+    val phone_moved: Boolean? = false,
+    val time_since_start: Long? = 0,
+    val now: Int? = 0,
+    // Activity monitor end
     var autosens_adjust_targets: Boolean, // AMA only
     var max_daily_safety_multiplier: Double,
     var current_basal_safety_multiplier: Double,

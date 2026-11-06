@@ -28,6 +28,18 @@ enum class IntKey(
     override val sync: SyncSpec? = null
 ) : IntPreferenceKey {
 
+    ApsDynamicCrFormula(
+        key = "dynamic_cr_formula", defaultValue = 0, min = 0, max = 1,
+        title = KeysStrings.dynamic_cr_formula, preferenceType = PreferenceType.LIST,
+        entriesRefs = mapOf(0 to KeysStrings.dynamic_cr_logarithmic, 1 to KeysStrings.dynamic_cr_sigmoid),
+        dependency = BooleanKey.ApsUseDynamicCarbRatio
+    ),
+    ApsDynamicCrPeakTime(
+        key = "dynamic_cr_peak_time", defaultValue = 75, min = 35, max = 110,
+        title = KeysStrings.dynamic_cr_peak_time, unitType = UnitType.MIN,
+        dependency = BooleanKey.ApsDynamicCrUseCustomPeakTime
+    ),
+
     OverviewCarbsButtonIncrement1(
         key = "carbs_button_increment_1",
         defaultValue = 5,
@@ -348,17 +360,6 @@ enum class IntKey(
         unitType = UnitType.GRAMS,
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
-    ApsAutoIsfHalfBasalExerciseTarget(
-        key = "half_basal_exercise_target",
-        defaultValue = 160,
-        min = 120,
-        max = 200,
-        title = KeysStrings.pref_title_half_basal_exercise_target,
-        summary = KeysStrings.half_basal_exercise_target_summary,
-        defaultedBySM = true,
-        unitType = UnitType.MGDL,
-        sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
-    ),
     ApsAutoIsfIobThPercent(
         key = "iob_threshold_percent",
         defaultValue = 100,
@@ -377,6 +378,17 @@ enum class IntKey(
         max = 300,
         title = KeysStrings.pref_title_dynisf_adjustment_factor,
         summary = KeysStrings.dyn_isf_adjust_summary,
+        dependency = BooleanKey.ApsUseDynamicSensitivity,
+        unitType = UnitType.PERCENT,
+        sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
+    ),
+    ApsDynIsfVelocity(
+        key = "dynisf_velocity",
+        defaultValue = 50,
+        min = 0,
+        max = 100,
+        title = KeysStrings.pref_title_dynisf_velocity,
+        summary = KeysStrings.dynisf_velocity_summary,
         dependency = BooleanKey.ApsUseDynamicSensitivity,
         unitType = UnitType.PERCENT,
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
@@ -448,6 +460,18 @@ enum class IntKey(
         ),
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
+    ActivityMonitorIdleStart(
+        key = "inactivity_idle_start", defaultValue = 22, min = 0, max = 23,
+        title = KeysStrings.inactivity_idle_start_title, summary = KeysStrings.inactivity_idle_start_summary,
+        defaultedBySM = true, dependency = BooleanKey.ActivityMonitorOvernight
+    ),
+    ActivityMonitorIdleEnd(
+        key = "inactivity_idle_end", defaultValue = 6, min = 0, max = 23,
+        title = KeysStrings.inactivity_idle_end_title, summary = KeysStrings.inactivity_idle_end_summary,
+        defaultedBySM = true, dependency = BooleanKey.ActivityMonitorOvernight
+    ),
+    FslCalibrationDuration(key = "Calibration_Duration", defaultValue = 20, min = 20, max = 20, title = KeysStrings.calibration_duration_title, defaultedBySM = true),
+    ActivityRestingHr(key = "activity_resting_hr", defaultValue = 60, min = 40, max = 100, title = KeysStrings.activity_resting_hr_title),
     ;
 
     override val entries: Map<Int, TextRef> = entriesRefs

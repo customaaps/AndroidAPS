@@ -7,8 +7,12 @@ import app.aaps.database.entities.Bolus
  */
 class SyncPumpBolusTransaction(
     private val bolus: Bolus,
-    private val bolusType: Bolus.Type? // extra parameter because field is not nullable in Bolus.class
+    private val bolusType: Bolus.Type?, // extra parameter because field is not nullable in Bolus.class
+    private val updateExistingTimestamp: Boolean
 ) : Transaction<SyncPumpBolusTransaction.TransactionResult>() {
+
+    /** Retain the original two-argument constructor for Java as well as Kotlin callers. */
+    constructor(bolus: Bolus, bolusType: Bolus.Type?) : this(bolus, bolusType, true)
 
     override suspend fun run(): TransactionResult {
         bolus.interfaceIDs.pumpId ?: bolus.interfaceIDs.pumpType ?: bolus.interfaceIDs.pumpSerial ?: throw IllegalStateException("Some pump ID is null")
@@ -19,11 +23,11 @@ class SyncPumpBolusTransaction(
             result.inserted.add(bolus)
         } else {
             if (
-                current.timestamp != bolus.timestamp ||
+                (updateExistingTimestamp && current.timestamp != bolus.timestamp) ||
                 current.amount != bolus.amount ||
                 current.type != bolusType ?: current.type
             ) {
-                current.timestamp = bolus.timestamp
+                if (updateExistingTimestamp) current.timestamp = bolus.timestamp
                 current.amount = bolus.amount
                 current.type = bolusType ?: current.type
                 database.bolusDao.updateExistingEntry(current)

@@ -45,14 +45,14 @@ class DetermineBasalSMBTest : TestBaseWithProfile() {
     // 48 ticks is what IobCobCalculatorPlugin.calculateIobArrayForSMB produces. The COB prediction
     // only lowers minCOBPredBG after 18 ticks and UAM after 12, so a shorter array would silently
     // skip the blend this test is about. Every tick needs iobWithZeroTemp or determine_basal throws.
-    private fun iobArray() = Array(48) { i ->
+    private fun iobArray(activity: Double = 0.0) = Array(48) { i ->
         val time = currentTime + i * 5 * 60000L
         IobTotal(
             time = time,
             iob = 1.0,
-            activity = 0.0,
+            activity = activity,
             lastBolusTime = currentTime - 3600000L,
-            iobWithZeroTemp = IobTotal(time = time, iob = 1.0, activity = 0.0)
+            iobWithZeroTemp = IobTotal(time = time, iob = 1.0, activity = activity)
         )
     }
 
@@ -102,18 +102,24 @@ class DetermineBasalSMBTest : TestBaseWithProfile() {
         TDD = 40.0
     )
 
-    private fun run(mealData: MealData, currentTemp: CurrentTemp = CurrentTemp(0, 0.0, null)): RT =
+    private fun run(
+        mealData: MealData,
+        currentTemp: CurrentTemp = CurrentTemp(0, 0.0, null),
+        iobDataArray: Array<IobTotal> = iobArray(),
+        profile: OapsProfile = profile(),
+        dynIsfMode: Boolean = false
+    ): RT =
         sut.determine_basal(
             glucose_status = glucoseStatus(),
             currenttemp = currentTemp,
-            iob_data_array = iobArray(),
-            profile = profile(),
+            iob_data_array = iobDataArray,
+            profile = profile,
             autosens_data = AutosensResult(ratio = 1.0),
             meal_data = mealData,
             microBolusAllowed = false,
             currentTime = currentTime,
             flatBGsDetected = false,
-            dynIsfMode = false
+            dynIsfMode = dynIsfMode
         )
 
     /** SMB logs the two min*PredBG lines to consoleLog, AutoISF to consoleError - join both. */
@@ -308,5 +314,25 @@ class DetermineBasalSMBTest : TestBaseWithProfile() {
     fun `99 mg_dL keeps SMB and 100 disables it`() {
         assertThat(enableSmbWithTempTarget(99.0)).isTrue()
         assertThat(enableSmbWithTempTarget(100.0)).isFalse()
+    }
+
+    @Test
+    fun `non-TDD dynamic ISF uses sens for IOB predictions`() {
+        val iobs = iobArray(activity = 0.0105)
+        val tddBased = run(
+            noMeal(),
+            iobDataArray = iobs,
+            profile = profile().copy(use_TDD_for_predictions = true),
+            dynIsfMode = true
+        )
+        val sensBased = run(
+            noMeal(),
+            iobDataArray = iobs,
+            profile = profile().copy(use_TDD_for_predictions = false),
+            dynIsfMode = true
+        )
+
+        assertThat(sensBased.console()).contains("running in non-TDD mode")
+        assertThat(sensBased.predBGs!!.IOB!!.last()).isLessThan(tddBased.predBGs!!.IOB!!.last())
     }
 }

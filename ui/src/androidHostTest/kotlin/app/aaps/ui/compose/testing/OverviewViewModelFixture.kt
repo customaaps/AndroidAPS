@@ -190,7 +190,7 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
     }
 
     val chipsViewModel: ChipsViewModel by lazy {
-        ChipsViewModel(cache, iobCobCalculator, loop, screen.config, persistenceLayer, sensitivityOverview, rh, decimalFormatter, rxBus)
+        ChipsViewModel(cache, iobCobCalculator, activePlugin, loop, screen.config, persistenceLayer, sensitivityOverview, rh, decimalFormatter, rxBus)
     }
 
     val statusViewModel: StatusViewModel by lazy {

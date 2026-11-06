@@ -58,6 +58,7 @@ class JvmAppDatabaseBuilder {
             // every platform rather than following whatever the OS happens to ship.
             .setDriver(driver)
             .setQueryCoroutineContext(Dispatchers.IO)
+            .addMigrations(*databaseMigrations)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(connection: SQLiteConnection) {
                     super.onOpen(connection)

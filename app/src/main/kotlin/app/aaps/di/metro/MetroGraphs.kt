@@ -2,6 +2,7 @@ package app.aaps.di.metro
 
 import android.content.Context
 import android.content.SharedPreferences
+import app.aaps.ActivityMonitoringRegistrar
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.LocalAlertUtils
 import app.aaps.core.interfaces.aps.Loop
@@ -276,6 +277,7 @@ class MetroGraphs(
     val commandQueue: CommandQueue get() = root.commandQueue
     val localAlertUtils: LocalAlertUtils get() = root.localAlertUtils
     val persistenceLayer: PersistenceLayer get() = root.persistenceLayer
+    val activityMonitoringRegistrar: ActivityMonitoringRegistrar get() = root.activityMonitoringRegistrar
     val appRepository: AppRepository get() = root.appRepository
     val constraintsChecker: ConstraintsChecker get() = root.constraintsChecker
     val notificationManager: NotificationManager get() = root.notificationManager

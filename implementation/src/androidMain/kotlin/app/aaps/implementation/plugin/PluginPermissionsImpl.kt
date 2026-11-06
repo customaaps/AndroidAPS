@@ -124,6 +124,18 @@ class PluginPermissionsImpl(
                 special = true,
             )
         )
+
+        // Step counter and activity transitions for AutoISF/SMB's ActivityClassifier.
+        // Below Q this is an install-time permission, so there is nothing to request.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            add(
+                PermissionGroup(
+                    permissions = listOf(Manifest.permission.ACTIVITY_RECOGNITION),
+                    rationaleTitle = TextRef.AndroidRes(R.string.permission_activity_recognition_title),
+                    rationaleDescription = TextRef.AndroidRes(R.string.permission_activity_recognition_description),
+                )
+            )
+        }
     }
 
     private fun isPermissionMissing(context: Context, perm: String): Boolean =

@@ -134,6 +134,22 @@ enum class StringKey(
     ),
 
     SafetyAge(key = "age", defaultValue = "adult", title = KeysStrings.pref_title_patient_age, preferenceType = PreferenceType.LIST, sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)),
+    NightModeBegin(
+        key = "night_mode_begin",
+        defaultValue = "22:00",
+        title = KeysStrings.pref_title_night_mode_begin,
+        validator = StringValidator.regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$", "Invalid time, use HH:mm"),
+        dependency = BooleanKey.NightMode,
+        sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
+    ),
+    NightModeEnd(
+        key = "night_mode_end",
+        defaultValue = "06:00",
+        title = KeysStrings.pref_title_night_mode_end,
+        validator = StringValidator.regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$", "Invalid time, use HH:mm"),
+        dependency = BooleanKey.NightMode,
+        sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
+    ),
     MaintenanceEmail(
         key = "maintenance_logs_email",
         defaultValue = "logs@aaps.app",

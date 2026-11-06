@@ -173,4 +173,10 @@
     <string name="permission_location_description">Needed for location-based automation triggers and WiFi network identification</string>
     <string name="permission_background_location_description">Needed for automation triggers to work when the app is in the background</string>
 
+    <string name="cycle_day_trigger">Cycle Day</string>
+    <string name="cycle_day_trigger_desc">Cycle day = %1$d</string>
+    <string name="cycle_phase_trigger">Cycle Phase</string>
+    <string name="cycle_phase_trigger_desc">Phase = %1$s</string>
+    <string name="day_label">Day</string>
+    <string name="phase_label">Phase</string>
 </resources>

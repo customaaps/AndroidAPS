@@ -19,7 +19,7 @@ fun JSONObject.put(key: DoublePreferenceKey, preferences: Preferences): JSONObje
     this.also { it.put(key.key, preferences.get(key)) }
 
 fun JSONObject.put(key: UnitDoublePreferenceKey, preferences: Preferences): JSONObject =
-    this.also { it.put(key.key, preferences.get(key)) }
+    this.also { it.put(key.key, preferences.getRaw(key)) }
 
 fun JSONObject.put(key: StringNonPreferenceKey, preferences: Preferences): JSONObject =
     this.also { it.put(key.key, preferences.get(key)) }

@@ -24,7 +24,7 @@ fun JsonObject.put(key: NonPreferenceKey, preferences: Preferences): JsonObject 
         is IntNonPreferenceKey     -> JsonPrimitive(preferences.get(key))
         is LongNonPreferenceKey    -> JsonPrimitive(preferences.get(key))
         is DoubleNonPreferenceKey  -> JsonPrimitive(preferences.get(key))
-        is UnitDoublePreferenceKey -> JsonPrimitive(preferences.get(key))
+        is UnitDoublePreferenceKey -> JsonPrimitive(preferences.getRaw(key))
         is StringNonPreferenceKey  -> JsonPrimitive(preferences.get(key))
         is BooleanNonPreferenceKey -> JsonPrimitive(preferences.get(key))
         else                       -> error("Unsupported key type: ${key::class.simpleName}")

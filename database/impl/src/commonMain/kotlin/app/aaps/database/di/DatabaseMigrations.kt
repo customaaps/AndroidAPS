@@ -378,6 +378,38 @@ private val migration35to36 = object : Migration(35, 36) {
     }
 }
 
+private val migration36to37 = object : Migration(36, 37) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            """CREATE TABLE IF NOT EXISTS `autoIsfValues` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `timestamp` INTEGER NOT NULL,
+                `acceIsf` REAL NOT NULL,
+                `bgIsf` REAL NOT NULL,
+                `ppIsf` REAL NOT NULL,
+                `driftIsf` REAL NOT NULL,
+                `duraIsf` REAL NOT NULL,
+                `finalIsf` REAL NOT NULL,
+                `iobThEffective` REAL NOT NULL,
+                `utcOffset` INTEGER NOT NULL,
+                `version` INTEGER NOT NULL,
+                `dateCreated` INTEGER NOT NULL,
+                `isValid` INTEGER NOT NULL,
+                `referenceId` INTEGER,
+                `nightscoutSystemId` TEXT,
+                `nightscoutId` TEXT,
+                `pumpType` TEXT,
+                `pumpSerial` TEXT,
+                `temporaryId` INTEGER,
+                `pumpId` INTEGER,
+                `startId` INTEGER,
+                `endId` INTEGER)""".trimIndent()
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_autoIsfValues_timestamp` ON `autoIsfValues` (`timestamp`)")
+        dropCustomIndexes(connection)
+    }
+}
+
 /** Every migration, in order. Passed to the Room builder by each platform. */
 internal val databaseMigrations: Array<Migration> = arrayOf(
     migration22to23,
@@ -394,4 +426,5 @@ internal val databaseMigrations: Array<Migration> = arrayOf(
     migration33to34,
     migration34to35,
     migration35to36,
+    migration36to37,
 )

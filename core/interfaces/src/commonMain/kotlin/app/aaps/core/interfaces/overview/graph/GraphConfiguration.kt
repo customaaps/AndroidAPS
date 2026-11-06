@@ -25,12 +25,21 @@ enum class SeriesType {
     HEART_RATE,
     STEPS,
     ACTIVITY,
-    PREDICTIONS
+    PREDICTIONS,
+    ACCE_ISF,
+    BG_ISF,
+    PP_ISF,
+    DRIFT_ISF,
+    DURA_ISF,
+    FINAL_ISF,
+    IOB_TH_EFFECTIVE
 }
 
 /**
  * Secondary graph entry: series list + per-graph height (dp).
- * Max 2 series per graph. Height is per-graph user-adjustable.
+ * For dual-axis mode: 2 series (left + right axis).
+ * For ISF companion types (see [GraphConfig.ISF_COMPANION_TYPES]): up to all companion types on a single axis.
+ * Height is per-graph user-adjustable.
  */
 data class SecondaryGraph(
     val series: List<SeriesType>,
@@ -59,7 +68,8 @@ data class GraphConfig(
     val bgHeight: Int = DEFAULT_GRAPH_HEIGHT_DP,
     val iobHeight: Int = DEFAULT_GRAPH_HEIGHT_DP,
     val secondaryGraphs: List<SecondaryGraph> = listOf(
-        SecondaryGraph(listOf(SeriesType.COB))
+        SecondaryGraph(listOf(SeriesType.COB)),
+        SecondaryGraph(listOf(SeriesType.DEVIATIONS))
     )
 ) {
 
@@ -73,6 +83,22 @@ data class GraphConfig(
 
         /** Maximum graph height in dp (2.5x default) */
         const val MAX_GRAPH_HEIGHT_DP = 250
+
+        /**
+         * AutoISF ISF-factor component types — all share the same y-scale (multiplier ~0.5–2.5)
+         * and can be grouped together on a single graph axis without normalization.
+         * When all selected series in a panel belong to this set, they render on the primary
+         * axis together (no dual-axis) regardless of series count.
+         */
+        val ISF_COMPANION_TYPES = setOf(
+            SeriesType.ACCE_ISF,
+            SeriesType.BG_ISF,
+            SeriesType.PP_ISF,
+            SeriesType.DRIFT_ISF,
+            SeriesType.DURA_ISF,
+            SeriesType.FINAL_ISF,
+            SeriesType.IOB_TH_EFFECTIVE
+        )
     }
 }
 

@@ -1,9 +1,12 @@
 package app.aaps.workflow
 
+import app.aaps.core.objects.extensions.fromGv
 import app.aaps.core.data.aps.SMBDefaults
 import app.aaps.core.data.configuration.Constants
+import app.aaps.core.data.iob.InMemoryGlucoseValue
 import app.aaps.core.data.model.CA
 import app.aaps.core.data.model.TE
+import app.aaps.core.data.model.rawObservationEstimatorSupported
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.aps.AutosensData
 import app.aaps.core.interfaces.aps.AutosensDataStore
@@ -17,8 +20,10 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.overview.graph.AbsIobGraphData
+import app.aaps.core.interfaces.overview.graph.AcceIsfGraphData
 import app.aaps.core.interfaces.overview.graph.ActivityGraphData
 import app.aaps.core.interfaces.overview.graph.BgDataPoint
+import app.aaps.core.interfaces.overview.graph.BgIsfGraphData
 import app.aaps.core.interfaces.overview.graph.BgRange
 import app.aaps.core.interfaces.overview.graph.BgType
 import app.aaps.core.interfaces.overview.graph.BgiGraphData
@@ -28,8 +33,14 @@ import app.aaps.core.interfaces.overview.graph.DevSlopeGraphData
 import app.aaps.core.interfaces.overview.graph.DeviationDataPoint
 import app.aaps.core.interfaces.overview.graph.DeviationType
 import app.aaps.core.interfaces.overview.graph.DeviationsGraphData
+import app.aaps.core.interfaces.overview.graph.DriftIsfGraphData
+import app.aaps.core.interfaces.overview.graph.DuraIsfGraphData
+import app.aaps.core.interfaces.overview.graph.FinalIsfGraphData
 import app.aaps.core.interfaces.overview.graph.GraphDataPoint
 import app.aaps.core.interfaces.overview.graph.IobGraphData
+import app.aaps.core.interfaces.overview.graph.IobThEffectiveGraphData
+import app.aaps.core.interfaces.overview.graph.OverviewDataCache
+import app.aaps.core.interfaces.overview.graph.PpIsfGraphData
 import app.aaps.core.interfaces.overview.graph.RatioGraphData
 import app.aaps.core.interfaces.overview.graph.TimeRange
 import app.aaps.core.interfaces.overview.graph.VarSensGraphData
@@ -185,11 +196,60 @@ class PrepareGraphDataRunner(
     private suspend fun AutosensDataStore.smoothData() {
         val workingCopy = dataLock.withLock {
             bucketedData?.map { it.copy(smoothed = null, calibrated = null) }?.toMutableList()
-        } ?: return
-        val calibrated = activePlugin.activeCalibration.calibrate(workingCopy, CalibrationContext.NONE)
-        val smoothed = activePlugin.activeSmoothing.smooth(calibrated)
+        }
+        val readings = dataLock.withLock { bgReadings }
+        if (workingCopy == null) return
+        val smoothing = activePlugin.activeSmoothing
+
+        // Calibration on the grid keeps its historical call and its side effects (e.g. a gap detection
+        // notification), whether or not the estimator ends up using the grid.
+        val calibratedGrid = activePlugin.activeCalibration.calibrate(workingCopy, CalibrationContext.NONE)
+        // QUIET: this is the same underlying readings as workingCopy on a shifted grid, so a gap
+        // detection side effect (e.g. LinearCalibrationPlugin's sensor-change notification) has
+        // already had its one chance to fire above; running it again here would just repeat it.
+        val calibratedStatus = calibratedGrid
+
+        // A source whose observation arrives at its own cadence faster than the 5-minute grid is fed to
+        // the estimator as-is, and the grid then only samples the result. For every other source the
+        // grid itself is smoothed, exactly as before.
+        if (calibratedGrid.firstOrNull()?.sourceSensor?.rawObservationEstimatorSupported() == true && readings.isNotEmpty()) {
+            val observations = readings.map { InMemoryGlucoseValue.fromGv(it) }.toMutableList()
+            val calibratedObservations = activePlugin.activeCalibration.calibrate(observations, CalibrationContext.NONE)
+            smoothing.smooth(calibratedObservations)
+            projectSmoothedOntoGrid(calibratedGrid, calibratedObservations)
+            calibratedStatus?.let { projectSmoothedOntoGrid(it, calibratedObservations) }
+            dataLock.withLock {
+                bucketedData = calibratedGrid
+            }
+            return
+        }
+
+        val smoothed = smoothing.smooth(calibratedGrid)
         dataLock.withLock {
             bucketedData = smoothed
+        }
+    }
+
+    /**
+     * Copies each grid point's `smoothed` from the observation nearest to its timestamp, so a result
+     * computed on the observation stream is consumable by everything that reads the 5-minute grid.
+     * Both lists are newest-first. A grid point with no observation within [toleranceMs] keeps its
+     * fallback (unset `smoothed`). Internal so it can be unit-tested without the phase machinery.
+     */
+    internal fun projectSmoothedOntoGrid(
+        grid: List<InMemoryGlucoseValue>,
+        observations: List<InMemoryGlucoseValue>,
+        toleranceMs: Long = T.mins(5).msecs()
+    ) {
+        if (observations.isEmpty()) return
+        var j = 0
+        for (g in grid) {
+            while (j + 1 < observations.size && observations[j + 1].timestamp > g.timestamp) j++
+            val nearest = listOfNotNull(observations.getOrNull(j), observations.getOrNull(j + 1))
+                .minByOrNull { abs(it.timestamp - g.timestamp) } ?: continue
+            if (abs(nearest.timestamp - g.timestamp) <= toleranceMs) {
+                nearest.smoothed?.let { g.smoothed = it }
+            }
         }
     }
 
@@ -806,6 +866,24 @@ class PrepareGraphDataRunner(
         val varSensListCompose = persistenceLayer.getVariableSensitivities(fromTime, endTime)
             .map { GraphDataPoint(it.timestamp, profileUtil.fromMgdlToUnits(it.valueMgdl)) }
 
+        // AutoISF subgraph values (ISF component breakdown)
+        val acceIsfListCompose: MutableList<GraphDataPoint> = ArrayList()
+        val bgIsfListCompose: MutableList<GraphDataPoint> = ArrayList()
+        val ppIsfListCompose: MutableList<GraphDataPoint> = ArrayList()
+        val driftIsfListCompose: MutableList<GraphDataPoint> = ArrayList()
+        val duraIsfListCompose: MutableList<GraphDataPoint> = ArrayList()
+        val finalIsfListCompose: MutableList<GraphDataPoint> = ArrayList()
+        val iobThEffectiveListCompose: MutableList<GraphDataPoint> = ArrayList()
+        persistenceLayer.getAutoIsfValuesFromTimeToTime(fromTime, endTime).forEach {
+            acceIsfListCompose.add(GraphDataPoint(it.timestamp, it.acceIsf))
+            bgIsfListCompose.add(GraphDataPoint(it.timestamp, it.bgIsf))
+            ppIsfListCompose.add(GraphDataPoint(it.timestamp, it.ppIsf))
+            driftIsfListCompose.add(GraphDataPoint(it.timestamp, it.driftIsf))
+            duraIsfListCompose.add(GraphDataPoint(it.timestamp, it.duraIsf))
+            finalIsfListCompose.add(GraphDataPoint(it.timestamp, it.finalIsf))
+            iobThEffectiveListCompose.add(GraphDataPoint(it.timestamp, it.iobThEffective))
+        }
+
         data.cache.updateIobGraph(IobGraphData(iob = iobListCompose, predictions = iobPredictionsListCompose))
         data.cache.updateAbsIobGraph(AbsIobGraphData(absIob = absIobListCompose))
         data.cache.updateCobGraph(CobGraphData(cob = cobListCompose, failOverPoints = cobFailOverListCompose))
@@ -820,6 +898,13 @@ class PrepareGraphDataRunner(
         data.cache.updateRatioGraph(RatioGraphData(ratio = ratioListCompose))
         data.cache.updateDevSlopeGraph(DevSlopeGraphData(dsMax = dsMaxListCompose, dsMin = dsMinListCompose))
         data.cache.updateVarSensGraph(VarSensGraphData(varSens = varSensListCompose))
+        data.cache.updateAcceIsfGraph(AcceIsfGraphData(acceIsf = acceIsfListCompose))
+        data.cache.updateBgIsfGraph(BgIsfGraphData(bgIsf = bgIsfListCompose))
+        data.cache.updatePpIsfGraph(PpIsfGraphData(ppIsf = ppIsfListCompose))
+        data.cache.updateDriftIsfGraph(DriftIsfGraphData(driftIsf = driftIsfListCompose))
+        data.cache.updateDuraIsfGraph(DuraIsfGraphData(duraIsf = duraIsfListCompose))
+        data.cache.updateFinalIsfGraph(FinalIsfGraphData(finalIsf = finalIsfListCompose))
+        data.cache.updateIobThEffectiveGraph(IobThEffectiveGraphData(iobThEffective = iobThEffectiveListCompose))
 
         data.signals.emitProgress(CalculationWorkflow.ProgressData.PREPARE_IOB_AUTOSENS_DATA, 100)
     }

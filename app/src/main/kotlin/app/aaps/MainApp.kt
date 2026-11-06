@@ -2,16 +2,21 @@ package app.aaps
 
 import android.app.Application
 import android.bluetooth.BluetoothDevice
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
+import app.aaps.plugins.aps.openAPSSMB.PhoneMovementDetector
 import app.aaps.core.data.configuration.Constants
+import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
@@ -21,6 +26,7 @@ import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.db.VacuumResult
+import app.aaps.core.interfaces.db.observeChanges
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationAction
@@ -66,6 +72,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -130,6 +137,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
     private val persistenceLayer get() = metroGraphs.persistenceLayer
     private val dateUtil get() = metroGraphs.dateUtil
     private val uiInteraction get() = metroGraphs.uiInteraction
+    private val activityMonitoringRegistrar get() = metroGraphs.activityMonitoringRegistrar
     private val processLifecycleListener get() = metroGraphs.processLifecycleListener
     private val localAlertUtils get() = metroGraphs.localAlertUtils
     private val notificationManager get() = metroGraphs.notificationManager
@@ -414,11 +422,34 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
             widgetUpdater.update("ScheduleEveryMin")
         }
         handler.postDelayed(refreshWidget, 5000)
+        // The widget's BG display uses the newest persisted CGM sample, not the APS
+        // calculation bucket. Trigger a redraw as soon as a new reading is committed.
+        // This observes database changes only; it does not invoke or alter the loop.
+        scope.launch {
+            persistenceLayer.observeChanges<GV>().collect { changed ->
+                if (changed.isNotEmpty()) widgetUpdater.update("NewGlucoseValue")
+            }
+        }
         setUserStats()
         passwordResetCheck()
         exportPasswordResetCheck()
         config.initCompleted()
         rxBus.send(EventAppInitialized())
+        preferences.put(LongNonKey.AppStart, dateUtil.now())
+
+        activityMonitoringRegistrar.registerIfPermitted(this)
+        try {
+            val sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+            val accelerometerSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            if (accelerometerSensor != null) {
+                sensorManager.registerListener(PhoneMovementDetector, accelerometerSensor, SensorManager.SENSOR_DELAY_NORMAL)
+                aapsLogger.debug(LTag.CORE, "Accelerometer sensor registered for phone movement detection")
+            } else {
+                aapsLogger.warn(LTag.CORE, "Accelerometer sensor not available on this device")
+            }
+        } catch (e: Exception) {
+            aapsLogger.error(LTag.CORE, "Failed to register accelerometer sensor", e)
+        }
         aapsLogger.debug("doInit end")
     }
 

@@ -38,6 +38,8 @@ import app.aaps.plugins.automation.triggers.TriggerBolusAgo
 import app.aaps.plugins.automation.triggers.TriggerCOB
 import app.aaps.plugins.automation.triggers.TriggerCannulaAge
 import app.aaps.plugins.automation.triggers.TriggerConnector
+import app.aaps.plugins.automation.triggers.TriggerCycleDay
+import app.aaps.plugins.automation.triggers.TriggerCyclePhase
 import app.aaps.plugins.automation.triggers.TriggerDelta
 import app.aaps.plugins.automation.triggers.TriggerHeartRate
 import app.aaps.plugins.automation.triggers.TriggerInsulinAge
@@ -95,13 +97,15 @@ fun TriggerEditor(
             is TriggerTempTarget         -> TriggerTempTargetEditor(trigger, onChange)
             is TriggerTempTargetValue    -> TriggerTempTargetValueEditor(trigger, onChange, tick)
             is TriggerStepsCount         -> TriggerStepsCountEditor(trigger, onChange, tick)
+            is TriggerCycleDay           -> TriggerCycleDayEditor(trigger, onChange)
+            is TriggerCyclePhase         -> TriggerCyclePhaseEditor(trigger, onChange)
             is TriggerTime               -> TriggerTimeEditor(trigger, onChange)
             is TriggerRecurringTime      -> TriggerRecurringTimeEditor(trigger, onChange)
             is TriggerTimeRange          -> TriggerTimeRangeEditor(trigger, onChange)
             is TriggerWifiSsid           -> TriggerWifiSsidEditor(trigger, onChange)
             is TriggerBTDevice           -> TriggerBTDeviceEditor(trigger, bondedDevices, onChange)
             is TriggerLocation           -> TriggerLocationEditor(trigger, onChange, tick, onUseCurrentLocation, onPickLocationFromMap)
-            is TriggerConnector          -> Text("Connector")
+            is TriggerConnector          -> Text(stringResource(AutomationStrings.automation_connector_label))
             is TriggerUnknown            -> Text(trigger.friendlyDescription())
             else                         -> Text(trigger::class.simpleName.orEmpty())
         }
@@ -578,5 +582,28 @@ fun TriggerLocationEditor(
     InputLocationModeEditor(
         value = t.modeSelected.value,
         onValueChange = { t.modeSelected.value = it; onChange() }
+    )
+}
+
+@Composable
+fun TriggerCycleDayEditor(t: TriggerCycleDay, onChange: () -> Unit) {
+    NumberInputRow(
+        labelRef = AutomationStrings.day_label,
+        value = t.day.value.toDouble(),
+        onValueChange = { t.day.value = it.toInt(); onChange() },
+        valueRange = 1.0..99.0,
+        step = 1.0,
+        formatAsInt = true
+    )
+}
+
+@Composable
+fun TriggerCyclePhaseEditor(t: TriggerCyclePhase, onChange: () -> Unit) {
+    AutomationDropdown(
+        value = t.phaseLabel.value,
+        options = t.phaseLabels,
+        onValueChange = { t.phaseLabel.value = it; onChange() },
+        label = stringResource(AutomationStrings.phase_label),
+        modifier = Modifier.fillMaxWidth()
     )
 }

@@ -171,6 +171,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     @Inject lateinit var builtInSearchables: BuiltInSearchables
     @Inject lateinit var bolusProgressData: BolusProgressData
     @Inject lateinit var commandQueue: CommandQueue
+    @Inject lateinit var activityMonitoringRegistrar: ActivityMonitoringRegistrar
     @Inject lateinit var bgQualityCheck: BgQualityCheck
     @Inject lateinit var objectives: Objectives
     @Inject lateinit var graphViewModelFactory: GraphViewModel.Factory
@@ -572,6 +573,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     private fun refreshOnResume() {
         manageViewModel.refreshState()
         permissionsViewModel.refresh()
+        activityMonitoringRegistrar.registerIfPermitted(this)
         if (notificationManager.notifications.value.any { it.level.priority <= NotificationLevel.IMPORTANT.priority }) {
             _autoShowNotifications.value = true
         }

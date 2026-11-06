@@ -1,14 +1,19 @@
 package app.aaps.plugins.constraints.safety
 
+import app.aaps.core.data.iob.CobInfo
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
+import app.aaps.core.data.model.TT
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.interfaces.aps.GlucoseStatus
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.bgQualityCheck.BgQualityCheck
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.GlucoseStatusProvider
+import app.aaps.core.interfaces.profile.EffectiveProfile
 import app.aaps.core.interfaces.profiling.Profiler
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.pump.defs.fillFor
@@ -17,6 +22,8 @@ import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringKey
+import app.aaps.core.keys.UnitDoubleKey
+import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.plugins.aps.openAPSAMA.DetermineBasalAMA
 import app.aaps.plugins.aps.openAPSAMA.OpenAPSAMAPlugin
@@ -77,19 +84,24 @@ class SafetyPluginTest : TestBaseWithProfile() {
         // The step is the interface default, read from the description above. A plain mock would answer 0.0.
         whenever(pumpWithConcentration.bolusStepSize(any())).thenCallRealMethod()
         whenever(config.APS).thenReturn(true)
-        safetyPlugin = SafetyPlugin(aapsLogger, text, preferences, constraintChecker, activePlugin, hardLimits, config, persistenceLayer, dateUtil, notificationManager, decimalFormatter)
+        safetyPlugin = SafetyPlugin(
+            aapsLogger, text, preferences, constraintChecker, activePlugin, hardLimits, config, persistenceLayer, dateUtil,
+            notificationManager, decimalFormatter, glucoseStatusProvider, profileFunction, iobCobCalculator
+        )
         openAPSSMBPlugin =
             OpenAPSSMBPlugin(
                 aapsLogger, rxBus, constraintChecker, text, profileFunction, profileUtil, config, activePlugin, iobCobCalculator,
                 hardLimits, preferences, dateUtil, processedTbrEbData, persistenceLayer, glucoseStatusProvider, tddCalculator, bgQualityCheck,
                 notificationManager, determineBasalSMB, profiler, GlucoseStatusCalculatorSMB(aapsLogger, iobCobCalculator, dateUtil, decimalFormatter, deltaCalculator), { apsResultProvider() }, ch,
-                fabricPrivacy
+                fabricPrivacy,
+                dynamicCarbRatio = app.aaps.core.interfaces.aps.DynamicCarbRatioPolicy.Disabled
             )
         openAPSAMAPlugin =
             OpenAPSAMAPlugin(
                 aapsLogger, rxBus, constraintChecker, text, config, profileFunction, activePlugin, iobCobCalculator, processedTbrEbData,
                 hardLimits, dateUtil, persistenceLayer, glucoseStatusProvider, preferences, determineBasalAMA,
-                GlucoseStatusCalculatorSMB(aapsLogger, iobCobCalculator, dateUtil, decimalFormatter, deltaCalculator), { apsResultProvider() }, ch, fabricPrivacy, mock()
+                GlucoseStatusCalculatorSMB(aapsLogger, iobCobCalculator, dateUtil, decimalFormatter, deltaCalculator), { apsResultProvider() }, ch, fabricPrivacy, mock(),
+                dynamicCarbRatio = app.aaps.core.interfaces.aps.DynamicCarbRatioPolicy.Disabled
             )
     }
 
@@ -136,6 +148,27 @@ class SafetyPluginTest : TestBaseWithProfile() {
         // repeated the escape into the expected value - so the test asserted text no user ever saw.
         assertThat(c.getReasons()).isEqualTo("Safety: SMB always and after carbs disabled because active BG source doesn't support advanced filtering")
         assertThat(c.value()).isFalse()
+    }
+
+    @Test
+    fun ignoreBgSourceSkipsOnlyTheSourceFilteringRequirement() = runTest {
+        whenever(persistenceLayer.isAdvancedFilteringSupported()).thenReturn(false)
+        whenever(preferences.get(BooleanKey.ApsIgnoreBgSource)).thenReturn(true)
+        val allowed = safetyPlugin.isAdvancedFilteringEnabled(ConstraintObject(true, aapsLogger))
+        assertThat(allowed.value()).isTrue()
+        assertThat(allowed.getReasons()).isEmpty()
+
+        // A denial already supplied by another constraint must not be turned into permission.
+        val denied = safetyPlugin.isAdvancedFilteringEnabled(ConstraintObject(false, aapsLogger))
+        assertThat(denied.value()).isFalse()
+
+        // The source opt-in does not authorize SMB in an open loop.
+        whenever(constraintChecker.isClosedLoopAllowed()).thenReturn(ConstraintObject(false, aapsLogger))
+        assertThat(safetyPlugin.isSMBModeEnabled(ConstraintObject(true, aapsLogger)).value()).isFalse()
+
+        // Switching the option off restores the normal source requirement immediately.
+        whenever(preferences.get(BooleanKey.ApsIgnoreBgSource)).thenReturn(false)
+        assertThat(safetyPlugin.isAdvancedFilteringEnabled(ConstraintObject(true, aapsLogger)).value()).isFalse()
     }
 
     @Test
@@ -379,6 +412,95 @@ Safety: Limiting max percent rate to 200% because of pump limit
         assertThat(s.value()).isWithin(0.01).of(3.0)
         assertThat(d.getReasons()).isEqualTo("OpenAPSSMB: Limiting IOB to 3.0 U because of max value in preferences\nOpenAPSSMB: Limiting IOB to 13.0 U because of hard limit")
         assertThat(d.getMostLimitedReasons()).isEqualTo("OpenAPSSMB: Limiting IOB to 3.0 U because of max value in preferences")
+    }
+
+    /** 22:00-06:00 window, 23:00 "now", target 100 mg/dl, no offset, COB/low-TT overrides off. */
+    private suspend fun stubNightModeWindow(glucose: Double, nowMinutesSinceMidnight: Int = 23 * 60) {
+        whenever(preferences.get(BooleanKey.NightMode)).thenReturn(true)
+        whenever(preferences.get(StringKey.NightModeBegin)).thenReturn("22:00")
+        whenever(preferences.get(StringKey.NightModeEnd)).thenReturn("06:00")
+        whenever(preferences.getRaw(UnitDoubleKey.NightModeBgOffset)).thenReturn(0.0)
+        whenever(preferences.get(BooleanKey.NightModeWithCOB)).thenReturn(false)
+        whenever(preferences.get(BooleanKey.NightModeLowTT)).thenReturn(false)
+        whenever(dateUtil.now()).thenReturn(MidnightTime.calcMidnightPlusMinutes(nowMinutesSinceMidnight))
+        val glucoseStatus = mock<GlucoseStatus>()
+        whenever(glucoseStatus.glucose).thenReturn(glucose)
+        whenever(glucoseStatusProvider.glucoseStatusData).thenReturn(glucoseStatus)
+        val profile = mock<EffectiveProfile>()
+        whenever(profile.getTargetMgdl()).thenReturn(100.0)
+        whenever(profile.units).thenReturn(GlucoseUnit.MGDL)
+        whenever(profileFunction.getProfile()).thenReturn(profile)
+    }
+
+    @Test
+    fun nightModeDisabledInPreferencesDoesNotAffectSMB() = runTest {
+        whenever(constraintChecker.isClosedLoopAllowed()).thenReturn(ConstraintObject(true, aapsLogger))
+        whenever(preferences.get(BooleanKey.NightMode)).thenReturn(false)
+        val c = safetyPlugin.isSMBModeEnabled(ConstraintObject(true, aapsLogger))
+        assertThat(c.value()).isTrue()
+    }
+
+    @Test
+    fun nightModeActiveWithBgBelowTargetDisablesSMB() = runTest {
+        whenever(constraintChecker.isClosedLoopAllowed()).thenReturn(ConstraintObject(true, aapsLogger))
+        stubNightModeWindow(glucose = 90.0)
+        val c = safetyPlugin.isSMBModeEnabled(ConstraintObject(true, aapsLogger))
+        assertThat(c.value()).isFalse()
+        assertThat(c.getReasons()).contains("SMBs are disabled because of an active night mode")
+    }
+
+    @Test
+    fun nightModeActiveWithBgAboveTargetDoesNotDisableSMB() = runTest {
+        whenever(constraintChecker.isClosedLoopAllowed()).thenReturn(ConstraintObject(true, aapsLogger))
+        stubNightModeWindow(glucose = 150.0)
+        val c = safetyPlugin.isSMBModeEnabled(ConstraintObject(true, aapsLogger))
+        assertThat(c.value()).isTrue()
+    }
+
+    @Test
+    fun nightModeOutsideItsWindowDoesNotDisableSMB() = runTest {
+        whenever(constraintChecker.isClosedLoopAllowed()).thenReturn(ConstraintObject(true, aapsLogger))
+        stubNightModeWindow(glucose = 90.0, nowMinutesSinceMidnight = 12 * 60)
+        val c = safetyPlugin.isSMBModeEnabled(ConstraintObject(true, aapsLogger))
+        assertThat(c.value()).isTrue()
+    }
+
+    @Test
+    fun emptyNightModeWindowDoesNotDisableSMB() = runTest {
+        whenever(constraintChecker.isClosedLoopAllowed()).thenReturn(ConstraintObject(true, aapsLogger))
+        stubNightModeWindow(glucose = 90.0)
+        whenever(preferences.get(StringKey.NightModeBegin)).thenReturn("22:00")
+        whenever(preferences.get(StringKey.NightModeEnd)).thenReturn("22:00")
+        val c = safetyPlugin.isSMBModeEnabled(ConstraintObject(true, aapsLogger))
+        assertThat(c.value()).isTrue()
+    }
+
+    @Test
+    fun nightModeWithActiveCobDoesNotDisableSMB() = runTest {
+        whenever(constraintChecker.isClosedLoopAllowed()).thenReturn(ConstraintObject(true, aapsLogger))
+        stubNightModeWindow(glucose = 90.0)
+        whenever(preferences.get(BooleanKey.NightModeWithCOB)).thenReturn(true)
+        whenever(iobCobCalculator.getCobInfo(any())).thenReturn(CobInfo(timestamp = 0L, displayCob = 5.0, futureCarbs = 0.0))
+        val c = safetyPlugin.isSMBModeEnabled(ConstraintObject(true, aapsLogger))
+        assertThat(c.value()).isTrue()
+    }
+
+    @Test
+    fun nightModeWithActiveLowTTDoesNotDisableSMB() = runTest {
+        whenever(constraintChecker.isClosedLoopAllowed()).thenReturn(ConstraintObject(true, aapsLogger))
+        stubNightModeWindow(glucose = 90.0)
+        whenever(preferences.get(BooleanKey.NightModeLowTT)).thenReturn(true)
+        whenever(persistenceLayer.getTemporaryTargetActiveAt(any())).thenReturn(
+            TT(timestamp = 0L, reason = TT.Reason.CUSTOM, highTarget = 80.0, lowTarget = 80.0, duration = 3_600_000L)
+        )
+        val c = safetyPlugin.isSMBModeEnabled(ConstraintObject(true, aapsLogger))
+        assertThat(c.value()).isTrue()
+    }
+
+    @Test
+    fun bgDisplayUsesTheProfileUnits() {
+        assertThat(safetyPlugin.bgDisplay(90.0, GlucoseUnit.MMOL)).isEqualTo("5.0 mmol/L")
+        assertThat(safetyPlugin.bgDisplay(90.0, GlucoseUnit.MGDL)).isEqualTo("90 mg/dL")
     }
 
 }

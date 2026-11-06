@@ -25,6 +25,17 @@ enum class DoubleKey(
     override val visibility: ElementVisibility = ElementVisibility.ALWAYS
 ) : DoublePreferenceKey {
 
+    ApsDynamicCrAdjustmentFactor(
+        key = "dynamic_cr_adjustment_factor", defaultValue = 0.5, min = 0.0, max = 2.0,
+        title = KeysStrings.dynamic_cr_adjustment, unitType = UnitType.DOUBLE_2,
+        dependency = BooleanKey.ApsUseDynamicCarbRatio
+    ),
+    ApsDynamicCrWeightPercentage(
+        key = "dynamic_cr_weight_percentage", defaultValue = 0.65, min = 0.0, max = 1.0,
+        title = KeysStrings.dynamic_cr_weight, summary = KeysStrings.dynamic_cr_weight_summary, unitType = UnitType.DOUBLE_2,
+        dependency = BooleanKey.ApsUseDynamicCarbRatio
+    ),
+
     OverviewInsulinButtonIncrement1(
         key = "insulin_button_increment_1",
         defaultValue = 0.5,
@@ -350,6 +361,23 @@ enum class DoubleKey(
         defaultedBySM = true,
         unitType = UnitType.DOUBLE,
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
+    ),
+    FslCalOffset(key = "fslCal_Offset", defaultValue = 0.0, min = -50.0, max = 50.0, title = KeysStrings.fslCal_Offset_title, summary = KeysStrings.fslCal_Offset_summary, defaultedBySM = true, unitType = UnitType.DOUBLE_2),
+    FslCalSlope(key = "fslCal_Slope", defaultValue = 1.0, min = 0.5, max = 1.5, title = KeysStrings.fslCal_Slope_title, summary = KeysStrings.fslCal_Slope_summary, defaultedBySM = true, unitType = UnitType.DOUBLE_2),
+    FslSmoothAlpha(key = "fsl_exp1_factor", defaultValue = 1.0, min = 0.1, max = 1.0, title = KeysStrings.fsl_exp1_factor_title, summary = KeysStrings.fsl_exp1_factor_summary, defaultedBySM = true, unitType = UnitType.DOUBLE_2),
+    ActivityMonitorRatio(
+        key = "activity_ratio", defaultValue = 1.0, min = 0.0, max = 2.0,
+        title = KeysStrings.activity_ratio_title, defaultedBySM = true, unitType = UnitType.DOUBLE_2
+    ),
+    ActivityScaleFactor(
+        key = "activity_scale_factor", defaultValue = 1.0, min = 0.0, max = 1.5,
+        title = KeysStrings.activity_scale_factor_title, summary = KeysStrings.activity_scale_factor_summary,
+        defaultedBySM = true, dependency = BooleanKey.ActivityMonitorDetection, unitType = UnitType.DOUBLE_2
+    ),
+    InactivityScaleFactor(
+        key = "inactivity_scale_factor", defaultValue = 1.0, min = 0.0, max = 1.5,
+        title = KeysStrings.inactivity_scale_factor_title, summary = KeysStrings.inactivity_scale_factor_summary,
+        defaultedBySM = true, dependency = BooleanKey.ActivityMonitorDetection, unitType = UnitType.DOUBLE_2
     ),
 
     ;

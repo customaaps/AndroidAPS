@@ -114,6 +114,13 @@ class GraphViewModel(
     val varSensGraphFlow = cache.varSensGraphFlow
     val heartRateGraphFlow = cache.heartRateGraphFlow
     val stepsGraphFlow = cache.stepsGraphFlow
+    val acceIsfGraphFlow = cache.acceIsfGraphFlow
+    val bgIsfGraphFlow = cache.bgIsfGraphFlow
+    val ppIsfGraphFlow = cache.ppIsfGraphFlow
+    val driftIsfGraphFlow = cache.driftIsfGraphFlow
+    val duraIsfGraphFlow = cache.duraIsfGraphFlow
+    val finalIsfGraphFlow = cache.finalIsfGraphFlow
+    val iobThEffectiveGraphFlow = cache.iobThEffectiveGraphFlow
     val treatmentGraphFlow = cache.treatmentGraphFlow
     val epsGraphFlow = cache.epsGraphFlow
     val basalGraphFlow = cache.basalGraphFlow
@@ -149,7 +156,8 @@ class GraphViewModel(
     ) { bgInfo, _ ->
         BgInfoUiState(
             bgInfo = bgInfo,
-            timeAgoText = dateUtil.minAgo(rh, bgInfo?.timestamp)
+            timeAgoText = dateUtil.minAgo(rh, bgInfo?.timestamp),
+            ageSeconds = bgInfo?.timestamp?.let { (dateUtil.now() - it) / 1000 }
         )
     }.stateIn(
         scope = viewModelScope,

@@ -114,4 +114,6 @@
     <string name="google_drive_download_error">Error downloading file: %1$s</string>
     <string name="google_drive_authorized">Google Drive Authorized</string>
     <string name="google_drive_reauth_required">Please clear settings and re-authorize Google Drive</string>
+    <string name="permission_activity_recognition_title">Physical activity</string>
+    <string name="permission_activity_recognition_description">Required to count steps and detect walking, running or cycling, so AutoISF/SMB can adjust sensitivity during exercise</string>
 </resources>

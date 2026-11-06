@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.iob.InMemoryGlucoseValue
+import app.aaps.core.data.format.NumberFormat
 import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.SceneLifecycle
@@ -25,13 +26,14 @@ import app.aaps.core.interfaces.clientcontrol.ActionProgress
 import app.aaps.core.interfaces.clientcontrol.ClientControlActionDispatcher
 import app.aaps.core.interfaces.clientcontrol.isNotDeliveryError
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.appInitializedFlow
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.appInitializedFlow
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.UserEntryLogger
+import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.overview.graph.ProfileDisplayData
 import app.aaps.core.interfaces.overview.graph.RunningModeDisplayData
@@ -49,7 +51,6 @@ import app.aaps.core.interfaces.queue.SmbPause
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventShowDialog
-import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.interfaces.scenes.SceneActions
 import app.aaps.core.interfaces.scenes.SceneChainResolver
@@ -95,6 +96,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -110,7 +112,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.time.TimeSource
 
 // Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
 // unscoped so each screen gets its own.
@@ -233,7 +234,8 @@ class MainViewModel(
         // main phone) so the carousel rebuilds. changes is a StateFlow (initial 0) → never blocks.
         // Also when app init completes: the QuickWizard items are built only after that, and must not
         // wait for the next tick to appear.
-        combine(progressTicker, quickWizard.changes, config.appInitializedFlow) { now, _, _ -> now }
+        combine(progressTicker, quickWizard.changes, config.appInitializedFlow,
+            preferences.observe(BooleanKey.OverviewTempBasalAsPercent)) { now, _, _, _ -> now }
     ) { ttData, profileData, rmData, tbrData, now ->
         buildChipState(ttData, profileData, rmData, tbrData, now)
     }
@@ -267,6 +269,7 @@ class MainViewModel(
             runningModeProgress = chip.runningModeProgress,
             runningModeRecordId = chip.runningModeRecordId,
             tbrState = chip.tbrState,
+            tbrText = chip.tbrText,
             smbEnabled = ev.smbEnabled,
             quickWizardItems = chip.quickWizardItems
         )
@@ -310,7 +313,7 @@ class MainViewModel(
         val rmExpired = rmIsFinite && now >= rmData.timestamp + rmData.duration
         if (rmExpired) overviewDataCache.refreshRunningMode()
 
-        val tbrExpired = tbrData != null && tbrData.state != TbrState.NONE && tbrData.duration > 0
+        val tbrExpired = tbrData != null && (tbrData.isRunning || tbrData.state != TbrState.NONE) && tbrData.duration > 0
             && now >= tbrData.timestamp + tbrData.duration
         if (tbrExpired) overviewDataCache.refreshTbr()
 
@@ -382,8 +385,15 @@ class MainViewModel(
             runningModeProgress = rmProgress,
             runningModeRecordId = if (rmExpired) 0 else rmData?.recordId ?: 0,
             tbrState = if (tbrExpired) TbrState.NONE else tbrData?.state ?: TbrState.NONE,
+            tbrText = if (tbrExpired) "—" else formatTbrValue(tbrData),
             quickWizardItems = computeQuickWizardItems(rmData?.mode)
         )
+    }
+
+    private fun formatTbrValue(data: TbrDisplayData?): String {
+        val value = data?.displayValue(preferences.get(BooleanKey.OverviewTempBasalAsPercent)) ?: return "—"
+        return if (value.isPercent) NumberFormat.UP_TO_1_DECIMAL.format(value.value) + "%"
+        else rh.gs(CoreUiStrings.pump_base_basal_rate_dynamic, NumberFormat.UP_TO_2_DECIMALS.format(value.value))
     }
 
     private suspend fun computeQuickWizardItems(runningMode: RM.Mode?): List<QuickWizardItem> {
@@ -684,20 +694,20 @@ class MainViewModel(
     val showExit: Boolean get() = config.platform != AppPlatform.Ios
 
     fun buildAboutDialogData(appName: String): AboutDialogData {
-        var message = "Build: ${config.BUILD_VERSION}\n"
-        message += "Flavor: ${config.FLAVOR}${config.BUILD_TYPE}\n"
+        var message = rh.gs(UiStrings.about_build, config.BUILD_NAME, config.BUILD_VERSION)
+        message += rh.gs(UiStrings.about_flavor, "${config.FLAVOR}${config.BUILD_TYPE}")
         // Only where the build declares one. All three shells do - Android's `ConfigImpl` says
         // "Android" - so in practice the line is always there; the guard is for a Config that
         // predates the property, such as a test double, which then omits the line rather than
         // claiming a platform.
-        if (config.PLATFORM.isNotEmpty()) message += "Platform: ${config.PLATFORM}\n"
+        if (config.PLATFORM.isNotEmpty()) message += rh.gs(UiStrings.about_platform, config.PLATFORM)
         message += rh.gs(CoreUiStrings.value_with_unit, rh.gs(CoreUiStrings.configbuilder_nightscoutversion_label), nsClient.detectedNsVersion() ?: rh.gs(CoreUiStrings.not_available_full))
         if (!fabricPrivacy.fabricEnabled()) message += "\n${rh.gs(CoreUiStrings.fabric_upload_disabled)}"
         val enabledOptions = ExternalOptions.entries.filter { config.isEnabled(it) }
         message += rh.gs(CoreUiStrings.about_link_urls)
 
         return AboutDialogData(
-            title = "$appName ${config.VERSION}",
+            title = "$appName ${config.BUILD_NAME}",
             message = message,
             enabledOptions = enabledOptions
         )
@@ -825,7 +835,7 @@ class MainViewModel(
             val message: String
             if (activeTb != null && profile != null) {
                 title = rh.gs(CoreUiStrings.temp_basal)
-                message = activeTb.toStringFull(profile, dateUtil, rh)
+                message = activeTb.toStringFull(profile, dateUtil, rh) + "\nПрофильная база: " + rh.gs(CoreUiStrings.pump_base_basal_rate, profile.getBasal())
             } else {
                 title = rh.gs(CoreUiStrings.base_basal_rate_label)
                 message = if (profile != null)
@@ -1032,5 +1042,6 @@ private data class ChipState(
     val runningModeProgress: Float = 0f,
     val runningModeRecordId: Long = 0,
     val tbrState: TbrState = TbrState.NONE,
+    val tbrText: String = "",
     val quickWizardItems: List<QuickWizardItem> = emptyList()
 )

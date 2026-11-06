@@ -52,6 +52,7 @@ fun OverviewScreenStacked(
     runningModeProgress: Float,
     runningModeSceneManaged: Boolean = false,
     tbrState: TbrState,
+    tbrText: String = "",
     smbEnabled: Boolean,
     isSimpleMode: Boolean,
     graphViewModel: GraphViewModel,
@@ -82,6 +83,7 @@ fun OverviewScreenStacked(
     val sensitivityUiState by chipsViewModel.sensitivityUiState.collectAsStateWithLifecycle()
     val iobUiState by chipsViewModel.iobUiState.collectAsStateWithLifecycle()
     val cobUiState by chipsViewModel.cobUiState.collectAsStateWithLifecycle()
+    val cycleUiState by chipsViewModel.cycleUiState.collectAsStateWithLifecycle()
     val statusState by statusViewModel.uiState.collectAsStateWithLifecycle()
 
     var statusExpanded by rememberSaveable { mutableStateOf(false) }
@@ -102,21 +104,28 @@ fun OverviewScreenStacked(
             formatDuration = formatDuration
         )
         eatReminderBanner()
+        // Compact current layout: the free strip above the BG ring holds mode/profile.
+        OverviewPrimaryChips(
+            runningMode = runningMode, runningModeText = runningModeText,
+            runningModeRemaining = runningModeRemaining, runningModeProgress = runningModeProgress,
+            runningModeSceneManaged = runningModeSceneManaged, smbEnabled = smbEnabled,
+            profileName = profileName, isProfileModified = isProfileModified,
+            profileProgress = profileProgress, profileSceneManaged = profileSceneManaged,
+            onNavigate = onNavigate, commandsAllowed = commandsAllowed,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.Bottom
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 BgInfoSection(
                     bgInfo = bgInfoState.bgInfo,
                     timeAgoText = bgInfoState.timeAgoText
                 )
             }
-
             OverviewChipsColumn(
                 runningMode = runningMode,
                 runningModeText = runningModeText,
@@ -134,20 +143,23 @@ fun OverviewScreenStacked(
                 tempTargetReason = tempTargetReason,
                 tempTargetSceneManaged = tempTargetSceneManaged,
                 tbrState = tbrState,
+                tbrText = tbrText,
                 iobUiState = iobUiState,
                 cobUiState = cobUiState,
                 sensitivityUiState = sensitivityUiState,
+                cycleUiState = cycleUiState,
                 onNavigate = onNavigate,
                 onTbrChipClick = onTbrChipClick,
                 onIobChipClick = onIobChipClick,
                 commandsAllowed = commandsAllowed,
+                showPrimaryChips = false,
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = 8.dp)
             )
         }
-
         OverviewStatusSection(
+            sensitivity = sensitivityUiState,
             sensorStatus = statusState.sensorStatus,
             insulinStatus = statusState.insulinStatus,
             cannulaStatus = statusState.cannulaStatus,

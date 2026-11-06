@@ -49,3 +49,7 @@ ios/app/Version.xcconfig
 # Office owner/lock files (~$foo.xlsx). They are transient, machine-local and must never
 # reach history - one was staged for commit alongside _docs/import.xlsx.
 ~$*
+
+# Modules parked outside the build (Boost, Apex driver and their tests/assets).
+# Kept locally for reference only; never publish.
+/_disabled/

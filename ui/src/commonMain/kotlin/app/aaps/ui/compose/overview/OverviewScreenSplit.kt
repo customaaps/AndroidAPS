@@ -57,6 +57,7 @@ fun OverviewScreenSplit(
     runningModeProgress: Float,
     runningModeSceneManaged: Boolean = false,
     tbrState: TbrState,
+    tbrText: String = "",
     smbEnabled: Boolean,
     isSimpleMode: Boolean,
     graphViewModel: GraphViewModel,
@@ -87,6 +88,7 @@ fun OverviewScreenSplit(
     val sensitivityUiState by chipsViewModel.sensitivityUiState.collectAsStateWithLifecycle()
     val iobUiState by chipsViewModel.iobUiState.collectAsStateWithLifecycle()
     val cobUiState by chipsViewModel.cobUiState.collectAsStateWithLifecycle()
+    val cycleUiState by chipsViewModel.cycleUiState.collectAsStateWithLifecycle()
     val statusState by statusViewModel.uiState.collectAsStateWithLifecycle()
 
     var statusExpanded by rememberSaveable { mutableStateOf(true) }
@@ -164,9 +166,11 @@ fun OverviewScreenSplit(
                             tempTargetReason = tempTargetReason,
                             tempTargetSceneManaged = tempTargetSceneManaged,
                             tbrState = tbrState,
+            tbrText = tbrText,
                             iobUiState = iobUiState,
                             cobUiState = cobUiState,
                             sensitivityUiState = sensitivityUiState,
+                            cycleUiState = cycleUiState,
                             onNavigate = onNavigate,
                             onTbrChipClick = onTbrChipClick,
                             onIobChipClick = onIobChipClick,
@@ -176,7 +180,8 @@ fun OverviewScreenSplit(
                 }
 
                 OverviewStatusSection(
-                    sensorStatus = statusState.sensorStatus,
+                    sensitivity = sensitivityUiState,
+            sensorStatus = statusState.sensorStatus,
                     insulinStatus = statusState.insulinStatus,
                     cannulaStatus = statusState.cannulaStatus,
                     batteryStatus = statusState.batteryStatus,

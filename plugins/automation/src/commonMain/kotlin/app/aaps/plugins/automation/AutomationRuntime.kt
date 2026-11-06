@@ -54,6 +54,8 @@ import app.aaps.plugins.automation.triggers.TriggerBolusAgo
 import app.aaps.plugins.automation.triggers.TriggerCOB
 import app.aaps.plugins.automation.triggers.TriggerCannulaAge
 import app.aaps.plugins.automation.triggers.TriggerConnector
+import app.aaps.plugins.automation.triggers.TriggerCycleDay
+import app.aaps.plugins.automation.triggers.TriggerCyclePhase
 import app.aaps.plugins.automation.triggers.TriggerDelta
 import app.aaps.plugins.automation.triggers.TriggerDeps
 import app.aaps.plugins.automation.triggers.TriggerFactory
@@ -764,7 +766,9 @@ class AutomationRuntime(
             TriggerSensorAge(triggerDeps),
             TriggerCannulaAge(triggerDeps),
             TriggerReservoirLevel(triggerDeps),
-            TriggerStepsCount(triggerDeps)
+            TriggerStepsCount(triggerDeps),
+            TriggerCycleDay(triggerDeps),
+            TriggerCyclePhase(triggerDeps)
         )
 
         val pump = activePlugin.activePump
