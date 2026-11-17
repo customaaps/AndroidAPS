@@ -194,32 +194,42 @@ class PrepareGraphDataRunner(
     }
 
     private suspend fun AutosensDataStore.smoothData() {
-        val workingCopy = dataLock.withLock {
-            bucketedData?.map { it.copy(smoothed = null, calibrated = null) }?.toMutableList()
+        val (standardCopy, nativeCopy) = dataLock.withLock {
+            val standard = bucketedData
+            val native = bucketedDataNative
+            standard?.map { it.copy(smoothed = null, calibrated = null) }?.toMutableList() to
+                native?.takeUnless { it === standard }?.map { it.copy(smoothed = null, calibrated = null) }?.toMutableList()
         }
         val readings = dataLock.withLock { bgReadings }
-        if (workingCopy == null) return
+        if (standardCopy == null) return
         val smoothing = activePlugin.activeSmoothing
+        val calibration = activePlugin.activeCalibration
 
         // Calibration on the grid keeps its historical call and its side effects (e.g. a gap detection
         // notification), whether or not the estimator ends up using the grid.
-        val calibratedGrid = activePlugin.activeCalibration.calibrate(workingCopy, CalibrationContext.NONE)
-        // QUIET: this is the same underlying readings as workingCopy on a shifted grid, so a gap
-        // detection side effect (e.g. LinearCalibrationPlugin's sensor-change notification) has
-        // already had its one chance to fire above; running it again here would just repeat it.
+        val calibratedGrid = calibration.calibrate(standardCopy, CalibrationContext.NONE)
+        // QUIET: the native series holds the same readings on a shifted grid, so a gap detection
+        // side effect (e.g. LinearCalibrationPlugin's sensor-change notification) has already had
+        // its one chance to fire above; running it again here would just repeat it.
         val calibratedStatus = calibratedGrid
+        val calibratedNative = if (nativeCopy != null) {
+            calibration.calibrate(nativeCopy, CalibrationContext(checkForSensorGaps = false))
+        } else {
+            calibratedGrid.map { it.copy() }.toMutableList()
+        }
 
         // A source whose observation arrives at its own cadence faster than the 5-minute grid is fed to
         // the estimator as-is, and the grid then only samples the result. For every other source the
         // grid itself is smoothed, exactly as before.
         if (calibratedGrid.firstOrNull()?.sourceSensor?.rawObservationEstimatorSupported() == true && readings.isNotEmpty()) {
             val observations = readings.map { InMemoryGlucoseValue.fromGv(it) }.toMutableList()
-            val calibratedObservations = activePlugin.activeCalibration.calibrate(observations, CalibrationContext.NONE)
+            val calibratedObservations = calibration.calibrate(observations, CalibrationContext.NONE)
             smoothing.smooth(calibratedObservations)
             projectSmoothedOntoGrid(calibratedGrid, calibratedObservations)
             calibratedStatus?.let { projectSmoothedOntoGrid(it, calibratedObservations) }
             dataLock.withLock {
                 bucketedData = calibratedGrid
+                bucketedDataNative = calibratedNative
             }
             return
         }
@@ -227,6 +237,7 @@ class PrepareGraphDataRunner(
         val smoothed = smoothing.smooth(calibratedGrid)
         dataLock.withLock {
             bucketedData = smoothed
+            bucketedDataNative = calibratedNative
         }
     }
 
