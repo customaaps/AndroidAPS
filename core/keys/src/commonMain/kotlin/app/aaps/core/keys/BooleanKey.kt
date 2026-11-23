@@ -273,7 +273,7 @@ enum class BooleanKey(
 
     SmsAllowRemoteCommands("smscommunicator_remotecommandsallowed", false, KeysStrings.pref_title_sms_allow_remote_commands),
     SmsEnableOtp(
-        "smscommunicator_enable_otp", true,
+        "smscommunicator_enable_otp", false,
         KeysStrings.smscommunicator_otp_enabled, KeysStrings.smscommunicator_otp_enabled_summary,
         platforms = AppPlatform.ANDROID_ONLY, dependency = SmsAllowRemoteCommands
     ),
