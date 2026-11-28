@@ -55,10 +55,16 @@ class SibionicsSetupActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                SetupScreen(onPair = { pairing ->
-                    SibionicsPairingRequest.submit(pairing)
-                    finish()
-                })
+                SetupScreen(
+                    onPair = { pairing ->
+                        SibionicsPairingRequest.submit(pairing)
+                        finish()
+                    },
+                    onActivate = { sensorId ->
+                        SibionicsPairingRequest.activate(sensorId)
+                        finish()
+                    },
+                )
             }
         }
     }
@@ -66,7 +72,10 @@ class SibionicsSetupActivity : ComponentActivity() {
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun SetupScreen(onPair: (SibionicsPairingRequest.Pairing) -> Unit) {
+private fun SetupScreen(
+    onPair: (SibionicsPairingRequest.Pairing) -> Unit,
+    onActivate: (String) -> Unit,
+) {
     val context = LocalContext.current
     val focusManager: FocusManager = LocalFocusManager.current
     val devices = remember { mutableStateListOf<DiscoveredDevice>() }
@@ -150,10 +159,7 @@ private fun SetupScreen(onPair: (SibionicsPairingRequest.Pairing) -> Unit) {
                         modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                     )
                     if (!record.active) {
-                        Button(onClick = {
-                            SibionicsPairingRequest.activate(record.sensorId)
-                            finish()
-                        }) { Text(stringResource(R.string.sibionics_activate)) }
+                        Button(onClick = { onActivate(record.sensorId) }) { Text(stringResource(R.string.sibionics_activate)) }
                     }
                 }
             }
