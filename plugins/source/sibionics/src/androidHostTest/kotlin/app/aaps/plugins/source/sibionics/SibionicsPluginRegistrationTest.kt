@@ -12,6 +12,6 @@ class SibionicsPluginRegistrationTest {
     fun pluginIsContributedIntoThePluginMap() {
         val type = SibionicsPlugin::class.java
         assertNotNull(type.getAnnotation(ContributesIntoMap::class.java))
-        assertEquals(253, type.getAnnotation(IntKey::class.java).value)
+        assertEquals(252, type.getAnnotation(IntKey::class.java).value)
     }
 }
