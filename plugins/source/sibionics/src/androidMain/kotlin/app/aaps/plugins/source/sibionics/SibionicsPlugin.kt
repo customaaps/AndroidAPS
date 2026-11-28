@@ -1,6 +1,8 @@
 package app.aaps.plugins.source.sibionics
 
+import android.Manifest
 import android.content.Context
+import android.os.Build
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
@@ -13,6 +15,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.plugin.PermissionGroup
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginBaseWithPreferences
 import app.aaps.core.interfaces.plugin.PluginDescription
@@ -77,6 +80,20 @@ class SibionicsPlugin(
         icon = pluginDescription.icon,
     )
 
+    /**
+     * The standard AAPS permission sheet covers the headless driver path: without a granted
+     * BLUETOOTH_CONNECT (Android 12+) connectGatt throws SecurityException and a boot-time
+     * auto-reconnect would crash the app. The setup activity asks for the same pair itself.
+     */
+    override fun requiredPermissions(): List<PermissionGroup> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) listOf(
+            PermissionGroup(
+                permissions = listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT),
+                rationaleTitle = TextRef.AndroidRes(R.string.sibionics_permission_bluetooth_title),
+                rationaleDescription = TextRef.AndroidRes(R.string.sibionics_permission_bluetooth_description),
+            )
+        ) else emptyList()
+
     @Volatile
     override var sensorBatteryLevel: Int = 0
 
@@ -90,12 +107,32 @@ class SibionicsPlugin(
         SibionicsLogBridge.install(aapsLogger)
         consumePairingRequest()
         SibionicsPairingRequest.onSubmitted = { onPairingSubmitted() }
+        SibionicsPairingRequest.recordsProvider = { pairedRecords() }
+        SibionicsPairingRequest.onActivate = { activateSensor(it) }
         startDriver()
     }
 
     /** Runs on the main thread when the setup screen hands a new pairing over. */
     private fun onPairingSubmitted() {
         consumePairingRequest()
+        startDriver()
+    }
+
+    private fun pairedRecords(): List<SibionicsPairingRequest.RecordSummary> {
+        val activeId = registry.activeSensorId()
+        return registry.persistedRecords().map { record ->
+            SibionicsPairingRequest.RecordSummary(
+                sensorId = record.sensorId,
+                display = record.displayName.ifBlank { record.shortCode },
+                active = record.sensorId == activeId,
+            )
+        }
+    }
+
+    /** Runs on the main thread when the setup screen activates an already paired record. */
+    private fun activateSensor(sensorId: String) {
+        if (registry.findRecord(sensorId) == null) return
+        registry.setActiveSensorId(sensorId)
         startDriver()
     }
 
@@ -135,6 +172,8 @@ class SibionicsPlugin(
 
     override suspend fun onStop() {
         SibionicsPairingRequest.onSubmitted = null
+        SibionicsPairingRequest.recordsProvider = null
+        SibionicsPairingRequest.onActivate = null
         manager?.stop()
         manager = null
         driverListener = null
@@ -168,13 +207,8 @@ class SibionicsPlugin(
         if (autoResetDays != null) registry.saveAutoResetDays(sensorId, autoResetDays)
     }
 
-    private fun variantFromId(id: String): SibionicsConstants.Variant = when (id) {
-        SibionicsPluginKey.VARIANT_HEMATONIX -> SibionicsConstants.Variant.HEMATONIX
-        SibionicsPluginKey.VARIANT_CHINESE -> SibionicsConstants.Variant.CHINESE
-        SibionicsPluginKey.VARIANT_SIBIONICS2 -> SibionicsConstants.Variant.SIBIONICS2
-        SibionicsPluginKey.VARIANT_GS3 -> SibionicsConstants.Variant.GS3
-        else -> SibionicsConstants.Variant.EU
-    }
+    private fun variantFromId(id: String): SibionicsConstants.Variant =
+        SibionicsPairingValidation.variantOf(id)
 
     private fun pairFromPreferences(): SibionicsRegistry.SensorRecord? {
         val qr = prefs.get(SibionicsPluginKey.QrPayload)

@@ -19,6 +19,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -73,9 +75,16 @@ private fun SetupScreen(onPair: (SibionicsPairingRequest.Pairing) -> Unit) {
     var variant by remember { mutableStateOf(SibionicsPluginKey.VARIANT_EU) }
     var status by remember { mutableStateOf("") }
     var scanning by remember { mutableStateOf(false) }
+    val records = remember { mutableStateListOf<SibionicsPairingRequest.RecordSummary>() }
 
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
+    DisposableEffect(Unit) {
+        records.clear()
+        records.addAll(SibionicsPairingRequest.pairedRecords())
+        onDispose { }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted.values.all { it }) {
             status = context.getString(R.string.sibionics_scan_started)
             scanning = true
         } else {
@@ -106,9 +115,11 @@ private fun SetupScreen(onPair: (SibionicsPairingRequest.Pairing) -> Unit) {
             return@DisposableEffect onDispose { }
         }
         val callback = object : ScanCallback() {
+            // The launcher above has already requested SCAN+CONNECT; the read stays guarded anyway.
             @SuppressLint("MissingPermission")
             override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val device = DiscoveredDevice(result.device.name ?: "", result.device.address)
+                val name = runCatching { result.device.name }.getOrNull().orEmpty()
+                val device = DiscoveredDevice(name, result.device.address)
                 if (device.address !in devices.map { it.address }) devices.add(device)
             }
         }
@@ -130,11 +141,30 @@ private fun SetupScreen(onPair: (SibionicsPairingRequest.Pairing) -> Unit) {
             .clearFocusOnTap(focusManager),
     ) {
         Text(stringResource(R.string.sibionics_setup_title), style = MaterialTheme.typography.titleLarge)
+        if (records.isNotEmpty()) {
+            Text(stringResource(R.string.sibionics_paired_sensors), style = MaterialTheme.typography.titleSmall)
+            records.forEach { record ->
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (record.active) "${record.display} · ${stringResource(R.string.sibionics_active)}" else record.display,
+                        modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+                    )
+                    if (!record.active) {
+                        Button(onClick = {
+                            SibionicsPairingRequest.activate(record.sensorId)
+                            finish()
+                        }) { Text(stringResource(R.string.sibionics_activate)) }
+                    }
+                }
+            }
+        }
         Button(
             modifier = Modifier.fillMaxWidth(),
             onClick = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    permissionLauncher.launch(Manifest.permission.BLUETOOTH_SCAN)
+                    permissionLauncher.launch(
+                        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT),
+                    )
                 } else {
                     status = context.getString(R.string.sibionics_scan_started)
                     scanning = true
@@ -200,7 +230,16 @@ private fun SetupScreen(onPair: (SibionicsPairingRequest.Pairing) -> Unit) {
         Button(
             modifier = Modifier.fillMaxWidth(),
             enabled = qrPayload.isNotBlank(),
-            onClick = { onPair(SibionicsPairingRequest.Pairing(qrPayload, bleAddress, variant)) },
+            onClick = {
+                when (SibionicsPairingValidation.validate(qrPayload, SibionicsPairingValidation.variantOf(variant))) {
+                    SibionicsPairingValidation.Result.OK ->
+                        onPair(SibionicsPairingRequest.Pairing(qrPayload, bleAddress, variant))
+                    SibionicsPairingValidation.Result.NOT_A_SIBIONICS_CODE ->
+                        status = context.getString(R.string.sibionics_qr_unsupported)
+                    SibionicsPairingValidation.Result.WRONG_VARIANT ->
+                        status = context.getString(R.string.sibionics_variant_mismatch)
+                }
+            },
         ) { Text(stringResource(R.string.sibionics_pair)) }
     }
 }
