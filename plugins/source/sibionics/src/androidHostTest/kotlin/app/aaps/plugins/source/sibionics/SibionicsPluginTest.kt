@@ -1,6 +1,8 @@
 package app.aaps.plugins.source.sibionics
 
+import android.Manifest
 import android.content.Context
+import android.os.Build
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -63,5 +65,18 @@ class SibionicsPluginTest {
         val record = SibionicsRegistry(prefs.prefs).addSensorAndStart(null, "AA:BB:CC:DD:EE:01", null, SibionicsConstants.Variant.EU, "Sibionics2_001")
         assertEquals(SibionicsAlgorithmSelection.STOCK, SibionicsRegistry(prefs.prefs).loadAlgorithmSelection(record.sensorId))
         assertTrue(SibionicsPluginKey.QrPayload.key == "sibionics_qr_payload")
+    }
+
+    @Test
+    fun bluetoothRuntimePermissionsAreDeclaredOnAndroidTwelveAndLater() {
+        val permissions = plugin(FakePreferences()).requiredPermissions()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            assertEquals(1, permissions.size)
+            assertTrue(permissions[0].permissions.contains(Manifest.permission.BLUETOOTH_SCAN))
+            assertTrue(permissions[0].permissions.contains(Manifest.permission.BLUETOOTH_CONNECT))
+            assertTrue(!permissions[0].special)
+        } else {
+            assertTrue(permissions.isEmpty())
+        }
     }
 }

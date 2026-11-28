@@ -38,4 +38,35 @@ class SibionicsPairingRequestTest {
         assertTrue(SibionicsPairingRequest.pending == pairing)
         SibionicsPairingRequest.pending = null
     }
+
+    @Test
+    fun activationReachesTheRunningPlugin() {
+        var activated: String? = null
+        SibionicsPairingRequest.onActivate = { activated = it }
+        SibionicsPairingRequest.activate("SIBI:test")
+        assertEquals("SIBI:test", activated)
+        SibionicsPairingRequest.onActivate = null
+    }
+
+    @Test
+    fun activationWithoutARunningPluginIsANoOp() {
+        SibionicsPairingRequest.onActivate = null
+        SibionicsPairingRequest.activate("SIBI:test")
+    }
+
+    @Test
+    fun pairedRecordsComeFromTheRunningPlugin() {
+        SibionicsPairingRequest.recordsProvider = {
+            listOf(
+                SibionicsPairingRequest.RecordSummary("SIBI:a", "Sensor A", active = true),
+                SibionicsPairingRequest.RecordSummary("SIBI:b", "Sensor B", active = false),
+            )
+        }
+        val records = SibionicsPairingRequest.pairedRecords()
+        assertEquals(2, records.size)
+        assertTrue(records[0].active)
+        assertTrue(!records[1].active)
+        SibionicsPairingRequest.recordsProvider = null
+        assertTrue(SibionicsPairingRequest.pairedRecords().isEmpty())
+    }
 }

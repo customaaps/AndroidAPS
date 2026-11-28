@@ -303,6 +303,16 @@ class SibionicsRegistry(private val preferences: Preferences) {
         return Triple(buffer.long, buffer.float, buffer.float)
     }
 
+    /**
+     * Newest reading already handed to AAPS. Seeded into the driver's emission floor on the next
+     * start so readings recorded while the app was dead (crash, update, reboot) are inserted
+     * instead of being dropped as pre-start history.
+     */
+    fun loadEmissionFloor(sensorId: String): Long = longField(sensorId, "emission_floor")
+
+    fun saveEmissionFloor(sensorId: String, timestampMs: Long) =
+        setField(sensorId, "emission_floor", timestampMs.toString())
+
     fun loadAutoResetDays(sensorId: String): Int = intField(sensorId, "auto_reset_days", 14)
 
     fun hasAutoResetSetting(sensorId: String): Boolean = field(sensorId, "auto_reset_days") != null

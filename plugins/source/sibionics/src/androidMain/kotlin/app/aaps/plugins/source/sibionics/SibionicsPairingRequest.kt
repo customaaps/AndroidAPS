@@ -16,14 +16,34 @@ object SibionicsPairingRequest {
     @Volatile
     var onSubmitted: (() -> Unit)? = null
 
+    /** Persisted records the setup screen may offer to activate; installed by the running plugin. */
+    @Volatile
+    var recordsProvider: (() -> List<RecordSummary>)? = null
+
+    /** Activates a persisted record; installed by the running plugin. */
+    @Volatile
+    var onActivate: ((String) -> Unit)? = null
+
     fun submit(pairing: Pairing) {
         pending = pairing
         onSubmitted?.invoke()
     }
 
+    fun activate(sensorId: String) {
+        onActivate?.invoke(sensorId)
+    }
+
+    fun pairedRecords(): List<RecordSummary> = recordsProvider?.invoke().orEmpty()
+
     data class Pairing(
         val qrPayload: String,
         val bleAddress: String,
         val variantId: String,
+    )
+
+    data class RecordSummary(
+        val sensorId: String,
+        val display: String,
+        val active: Boolean,
     )
 }

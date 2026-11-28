@@ -32,4 +32,11 @@
     <string name="sibionics_reset_reminder_text">The sensor reaches its reset point in about %1$d hours. Reset it in time to keep it running.</string>
     <string name="sibionics_reset_now">Reset now</string>
     <string name="sibionics_reset_postpone">Postpone 2 hours</string>
+    <string name="sibionics_permission_bluetooth_title">Bluetooth</string>
+    <string name="sibionics_permission_bluetooth_description">Needed to scan for and connect to the Sibionics transmitter</string>
+    <string name="sibionics_paired_sensors">Paired sensors</string>
+    <string name="sibionics_activate">Activate</string>
+    <string name="sibionics_active">active</string>
+    <string name="sibionics_qr_unsupported">This is not a supported Sibionics code</string>
+    <string name="sibionics_variant_mismatch">This code does not match the selected sensor type</string>
 </resources>

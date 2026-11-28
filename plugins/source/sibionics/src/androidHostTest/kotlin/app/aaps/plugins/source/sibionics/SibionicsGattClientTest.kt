@@ -11,12 +11,14 @@ class SibionicsGattClientTest {
         val events = mutableListOf<String>()
         var writeResult = true
         var connectResult = true
+        var discoverResult = true
+        var notifyResult = true
         var battery = 64
 
         override fun connect(): Boolean { events += "connect"; return connectResult }
         override fun disconnect() { events += "disconnect" }
-        override fun discoverServices(): Boolean { events += "discover"; return true }
-        override fun enableNotifications(): Boolean { events += "notify"; return true }
+        override fun discoverServices(): Boolean { events += "discover"; return discoverResult }
+        override fun enableNotifications(): Boolean { events += "notify"; return notifyResult }
         override fun write(bytes: ByteArray): Boolean { events += "write:" + bytes.joinToString(","); return true }
         override fun readBattery(): Boolean { events += "battery-read"; return true }
         override fun close() { events += "close" }
@@ -58,6 +60,66 @@ class SibionicsGattClientTest {
 
         assertEquals(listOf("connect"), ops.events)
         assertTrue(listener.events.contains("error:Sibionics connect failed"))
+    }
+
+    @Test
+    fun aFailedDiscoveryRequestBecomesAnErrorAndAReconnectableDisconnect() {
+        val ops = FakeOps().apply { discoverResult = false }
+        val listener = RecordingListener()
+        val client = SibionicsGattClient("SIBI:test", ops, listener)
+        client.connect(0)
+
+        client.onEvent(SibionicsGattClient.Event.ConnectionState(client.generation, 2))
+
+        assertTrue(listener.events.contains("error:Sibionics service discovery request failed"))
+        assertTrue(listener.events.contains("disconnected:0"))
+        assertTrue(ops.events.contains("disconnect"))
+    }
+
+    @Test
+    fun aNonSuccessDiscoveryStatusBecomesAnErrorAndADisconnect() {
+        val ops = FakeOps()
+        val listener = RecordingListener()
+        val client = SibionicsGattClient("SIBI:test", ops, listener)
+        client.connect(0)
+        client.onEvent(SibionicsGattClient.Event.ConnectionState(client.generation, 2))
+
+        client.onEvent(SibionicsGattClient.Event.Services(133))
+
+        assertTrue(listener.events.contains("error:Sibionics service discovery failed: 133"))
+        assertTrue(listener.events.contains("disconnected:0"))
+        assertFalse(listener.events.contains("ready"))
+    }
+
+    @Test
+    fun failedNotificationSetupIsReportedInsteadOfHangingTheHandshake() {
+        val ops = FakeOps().apply { notifyResult = false }
+        val listener = RecordingListener()
+        val client = SibionicsGattClient("SIBI:test", ops, listener)
+        client.connect(0)
+        client.onEvent(SibionicsGattClient.Event.ConnectionState(client.generation, 2))
+
+        client.onEvent(SibionicsGattClient.Event.Services(0))
+
+        assertTrue(listener.events.contains("error:Sibionics notifications not enabled"))
+        assertTrue(listener.events.contains("disconnected:0"))
+        assertFalse(listener.events.contains("ready"))
+    }
+
+    @Test
+    fun aNonSuccessNotificationStatusBecomesAnErrorAndADisconnect() {
+        val ops = FakeOps()
+        val listener = RecordingListener()
+        val client = SibionicsGattClient("SIBI:test", ops, listener)
+        client.connect(0)
+        client.onEvent(SibionicsGattClient.Event.ConnectionState(client.generation, 2))
+        client.onEvent(SibionicsGattClient.Event.Services(0))
+
+        client.onEvent(SibionicsGattClient.Event.NotificationsEnabled(133))
+
+        assertTrue(listener.events.contains("error:Sibionics notification setup failed: 133"))
+        assertTrue(listener.events.contains("disconnected:0"))
+        assertFalse(listener.events.contains("ready"))
     }
 
     @Test
