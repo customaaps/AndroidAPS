@@ -211,7 +211,6 @@ class PrepareGraphDataRunner(
         // QUIET: the native series holds the same readings on a shifted grid, so a gap detection
         // side effect (e.g. LinearCalibrationPlugin's sensor-change notification) has already had
         // its one chance to fire above; running it again here would just repeat it.
-        val calibratedStatus = calibratedGrid
         val calibratedNative = if (nativeCopy != null) {
             calibration.calibrate(nativeCopy, CalibrationContext(checkForSensorGaps = false))
         } else {
@@ -226,7 +225,6 @@ class PrepareGraphDataRunner(
             val calibratedObservations = calibration.calibrate(observations, CalibrationContext.NONE)
             smoothing.smooth(calibratedObservations)
             projectSmoothedOntoGrid(calibratedGrid, calibratedObservations)
-            calibratedStatus?.let { projectSmoothedOntoGrid(it, calibratedObservations) }
             dataLock.withLock {
                 bucketedData = calibratedGrid
                 bucketedDataNative = calibratedNative
