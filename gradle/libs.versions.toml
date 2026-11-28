@@ -183,6 +183,9 @@ org-junit-jupiter-api = { group = "org.junit.jupiter", name = "junit-jupiter-api
 org-junit-jupiter-engine = { group = "org.junit.jupiter", name = "junit-jupiter-engine", version.ref = "junit" }
 org-junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher", version.ref = "junit" }
 org-junit-vintage-engine = { group = "org.junit.vintage", name = "junit-vintage-engine", version.ref = "junit" }
+# JUnit 4: the ported Sibionics corpus tests (plugins/source/sibionics) are org.junit.Test verbatim,
+# and the vintage engine above bridges them onto the JUnit Platform kmp-test-defaults configures.
+junit-junit = { group = "junit", name = "junit", version = "4.13.2" }
 org-robolectric = { group = "org.robolectric", name = "robolectric", version = "4.17" }
 
 com-madgag-spongycastle = { group = "com.madgag.spongycastle", name = "core", version = "1.58.0.0" }
