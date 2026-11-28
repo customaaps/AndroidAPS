@@ -38,6 +38,7 @@ val migratedModules = listOf(
     ":plugins:configuration",
     ":plugins:constraints",
     ":plugins:main",
+    ":plugins:period-calendar",
     ":plugins:sensitivity",
     ":plugins:smoothing",
     ":plugins:source",
@@ -77,7 +78,7 @@ val exportMigratedApi = true
 val checkMigratedModules = tasks.register("checkMigratedModules") {
     val listed = migratedModules.toSet()
     val buildFiles = rootProject.projectDir.walkTopDown()
-        .onEnter { it.name != "build" && it.name != ".git" }
+        .onEnter { it.name != "build" && it.name != ".git" && it.name != "_disabled" }
         .filter { it.name == "build.gradle.kts" }
         .toList()
     val rootDir = rootProject.projectDir
