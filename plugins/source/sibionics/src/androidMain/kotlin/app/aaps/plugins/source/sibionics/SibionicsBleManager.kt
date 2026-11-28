@@ -110,8 +110,10 @@ internal class SibionicsBleManager(
     /**
      * Samples recorded before the driver started are model and journal input, but they are never
      * emitted to AAPS: enabling the source mid-session must not backfill the graph with history.
+     * A floor persisted by the previous run lowers the bound to the last reading already inserted,
+     * so readings recorded while the app was dead are still emitted on restart.
      */
-    private val emissionFloorMs: Long = clock()
+    private val emissionFloorMs: Long = registry.loadEmissionFloor(record.sensorId).takeIf { it > 0L } ?: clock()
 
     /** First index below the cursor the source journal is missing, or -1 when it is whole. */
     @Volatile
@@ -806,6 +808,7 @@ internal class SibionicsBleManager(
                 registry.saveAlgorithmCheckpoint(record.sensorId, lastIndex, algorithm.snapshot())
             }
             listener.onReadings(readings)
+            readings.maxOfOrNull { it.sampleMs }?.let { registry.saveEmissionFloor(record.sensorId, it) }
         }
         val hasLive = samples.any { it.live }
         if (hasLive) {

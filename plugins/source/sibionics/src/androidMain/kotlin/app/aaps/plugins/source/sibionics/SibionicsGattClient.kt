@@ -67,15 +67,23 @@ internal class SibionicsGattClient(
     var generation: Long = 0L
         private set
 
+    /**
+     * Serialises every state mutation. Binder callbacks arrive on their own threads while the
+     * manager calls [connect]/[write]/[disconnect] from its worker; without a common lock the
+     * single-in-flight write queue is a plain read-modify-write race. Listener callbacks run under
+     * the lock on the calling thread, and the manager's callbacks only post work, never wait.
+     */
+    private val lock = Any()
+
     val isConnected: Boolean
-        get() = connected
+        get() = synchronized(lock) { connected }
 
     private var connected = false
     private var servicesReady = false
     private var inFlight = false
     private val writeQueue = ArrayDeque<ByteArray>()
 
-    fun connect(delayMillis: Long) {
+    fun connect(delayMillis: Long) = synchronized(lock) {
         generation++
         connected = false
         servicesReady = false
@@ -86,12 +94,16 @@ internal class SibionicsGattClient(
         } else {
             val requested = generation
             scheduler(delayMillis) {
-                if (generation == requested && !connected && !ops.connect()) listener.onError("Sibionics connect failed")
+                synchronized(lock) {
+                    if (generation == requested && !connected && !ops.connect()) listener.onError("Sibionics connect failed")
+                }
             }
         }
     }
 
-    fun disconnect() {
+    fun disconnect() = synchronized(lock) { disconnectLocked() }
+
+    private fun disconnectLocked() {
         generation++
         connected = false
         servicesReady = false
@@ -101,7 +113,7 @@ internal class SibionicsGattClient(
         listener.onDisconnected(0)
     }
 
-    fun close() {
+    fun close() = synchronized(lock) {
         generation++
         connected = false
         servicesReady = false
@@ -109,42 +121,62 @@ internal class SibionicsGattClient(
         ops.close()
     }
 
-    fun write(bytes: ByteArray): Boolean {
-        if (!servicesReady) return false
+    fun write(bytes: ByteArray): Boolean = synchronized(lock) {
+        if (!servicesReady) return@synchronized false
         if (inFlight) {
             writeQueue.addLast(bytes)
-            return true
+            return@synchronized true
         }
         inFlight = true
-        return ops.write(bytes)
+        return@synchronized ops.write(bytes)
     }
 
-    fun readBattery(): Boolean = if (connected) ops.readBattery() else false
+    fun readBattery(): Boolean = synchronized(lock) { if (connected) ops.readBattery() else false }
 
-    fun onEvent(event: Event) {
+    fun onEvent(event: Event) = synchronized(lock) { handleEvent(event) }
+
+    /** A transport step failed with no disconnect callback of its own; route it as a disconnect. */
+    private fun fail(message: String) {
+        listener.onError(message)
+        disconnectLocked()
+    }
+
+    private fun handleEvent(event: Event) {
         when (event) {
             is Event.ConnectionState -> {
                 if (event.generation != generation) return
-                if (event.state == BluetoothProfile.STATE_CONNECTED) {
-                    connected = true
-                    listener.onConnected()
-                    ops.discoverServices()
-                } else if (event.state == BluetoothProfile.STATE_DISCONNECTED) {
-                    connected = false
-                    servicesReady = false
-                    listener.onDisconnected(event.generation.toInt())
+                when (event.state) {
+                    BluetoothProfile.STATE_CONNECTED -> {
+                        connected = true
+                        listener.onConnected()
+                        if (!ops.discoverServices()) fail("Sibionics service discovery request failed")
+                    }
+
+                    BluetoothProfile.STATE_DISCONNECTED -> {
+                        connected = false
+                        servicesReady = false
+                        listener.onDisconnected(event.generation.toInt())
+                    }
                 }
             }
 
             is Event.Services -> {
-                if (connected && event.status == BluetoothGatt.GATT_SUCCESS) ops.enableNotifications()
+                if (!connected) return
+                if (event.status != BluetoothGatt.GATT_SUCCESS) {
+                    fail("Sibionics service discovery failed: ${event.status}")
+                    return
+                }
+                if (!ops.enableNotifications()) fail("Sibionics notifications not enabled")
             }
 
             is Event.NotificationsEnabled -> {
-                if (connected && event.status == BluetoothGatt.GATT_SUCCESS) {
-                    servicesReady = true
-                    listener.onServicesReady()
+                if (!connected) return
+                if (event.status != BluetoothGatt.GATT_SUCCESS) {
+                    fail("Sibionics notification setup failed: ${event.status}")
+                    return
                 }
+                servicesReady = true
+                listener.onServicesReady()
             }
 
             is Event.Packet -> {
@@ -248,7 +280,7 @@ internal class SibionicsGattClient(
 
         override fun connect(): Boolean {
             gatt?.close()
-            gatt = device?.connectGatt(appContext, false, callback)
+            gatt = runCatching { device?.connectGatt(appContext, false, callback) }.getOrNull()
             return gatt != null
         }
 

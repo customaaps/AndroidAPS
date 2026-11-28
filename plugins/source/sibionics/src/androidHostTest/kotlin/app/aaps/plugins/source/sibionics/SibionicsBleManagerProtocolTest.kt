@@ -369,4 +369,41 @@ class SibionicsBleManagerProtocolTest {
         assertEquals(8, f.registry.loadLastIndex(f.record.sensorId))
         f.manager.stop()
     }
+
+    @Test
+    fun aPersistedEmissionFloorLetsReadingsFromWhileTheAppWasDeadThrough() {
+        val t0 = 1_700_000_000_000L
+        val prefs = FakePreferences()
+        val registry = SibionicsRegistry(prefs.prefs)
+        val record = registry.addSensorAndStart(null, "AA:BB:CC:DD:EE:01", null, SibionicsConstants.Variant.SIBIONICS2, "Sibionics_2_001")
+        // The previous run inserted readings up to three minutes before "now", then died.
+        registry.saveEmissionFloor(record.sensorId, t0 - 180_000L)
+        val ops = FakeOps()
+        val listener = RecordingListener()
+        val transport = SibionicsGattClient("SIBI:test", ops, object : SibionicsGattClient.Listener {
+            override fun onConnected() = Unit
+            override fun onServicesReady() = Unit
+            override fun onPacket(bytes: ByteArray) = Unit
+            override fun onWriteResult(ok: Boolean) = Unit
+            override fun onBattery(percent: Int?) = Unit
+            override fun onDisconnected(status: Int) = Unit
+        })
+        val dir = File(System.getProperty("java.io.tmpdir"), "sibionics-test-" + System.nanoTime()).apply { mkdirs() }
+        val manager = SibionicsBleManager(record, registry, transport, listener, dir, post = { it.run() }, clock = { t0 })
+        manager.handshakeSession(ops, transport)
+        transport.onEvent(SibionicsGattClient.Event.Packet(transport.generation, dataRequested()))
+
+        val baseSeconds = t0 / 1000L
+        // Older than the persisted floor: still dropped as pre-start history.
+        transport.onEvent(SibionicsGattClient.Event.Packet(transport.generation, v120Frame(4, baseSeconds - 240)))
+        // Newer than the floor: recorded while the app was dead, so they are emitted.
+        transport.onEvent(SibionicsGattClient.Event.Packet(transport.generation, v120Frame(5, baseSeconds - 120)))
+        transport.onEvent(SibionicsGattClient.Event.Packet(transport.generation, v120Frame(6, baseSeconds - 60)))
+
+        assertEquals("statuses=" + listener.statuses, 2, listener.readings.size)
+        assertEquals(listOf(5, 6), listener.readings.map { it.index })
+        // The floor advances to the newest emitted reading for the next restart.
+        assertEquals(t0 - 60_000L, registry.loadEmissionFloor(record.sensorId))
+        manager.stop()
+    }
 }
