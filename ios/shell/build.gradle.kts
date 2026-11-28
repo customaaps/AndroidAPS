@@ -41,6 +41,10 @@ val migratedModules = listOf(
     ":plugins:sensitivity",
     ":plugins:smoothing",
     ":plugins:source",
+    // Android-only BG source driver: on iOS its klib carries only the generated string
+    // objects, which the generated string-owner registry imports, so the framework must
+    // link it even though no plugin registers there.
+    ":plugins:source:sibionics",
     ":plugins:sync",
     ":pump:virtual",
     ":shared:clientbindings",
