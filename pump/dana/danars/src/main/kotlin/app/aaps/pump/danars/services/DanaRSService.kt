@@ -646,4 +646,3 @@ class DanaRSService : MetroService() {
         private const val EXTENDED_AMOUNT_TOLERANCE = 0.025
     }
 }
->>>>>>> upstream/master

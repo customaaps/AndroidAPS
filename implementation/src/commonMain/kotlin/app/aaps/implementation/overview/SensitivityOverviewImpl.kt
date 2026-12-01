@@ -130,8 +130,11 @@ class SensitivityOverviewImpl(
             if (namesOwnRatio)
                 lines.add(rh.gs(CoreUiStrings.algorithm_long, ratioUsed * 100))
             val now = dateUtil.now()
-            val isfForCarbs = IsfForCarbs.load(persistenceLayer, now, now).isfMgdl(profile, now)
-            lines.add(rh.gs(CoreUiStrings.isf_for_carbs, profileUtil.fromMgdlToUnits(isfForCarbs, units)))
+            // No profile running: there is no scheduled ISF to fall back to, so the line is left out.
+            profile?.let {
+                val isfForCarbs = IsfForCarbs.load(persistenceLayer, now, now).isfMgdl(it, now)
+                lines.add(rh.gs(CoreUiStrings.isf_for_carbs, profileUtil.fromMgdlToUnits(isfForCarbs, units)))
+            }
             if (config.APS) {
                 activePlugin.activeAPS?.getSensitivityOverviewString()?.let { lines.add(it) }
             }

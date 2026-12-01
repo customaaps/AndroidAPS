@@ -244,8 +244,6 @@ open class OpenAPSAutoISFPlugin(
     internal fun getHalfBasalExerciseTargetMgdl(): Int =
         profileUtil.convertToMgdlDetect(preferences.get(UnitDoubleKey.ApsAutoIsfHalfBasalExerciseTarget)).toInt()
 
-    override fun getSensitivityOverviewString(): String? = null // placeholder for Auto ISF Detailed information for overview
-
     override suspend fun invoke(initiator: String, tempBasalFallback: Boolean) = withContext(Dispatchers.Default) {
         aapsLogger.debug(LTag.APS, "invoke from $initiator tempBasalFallback: $tempBasalFallback")
         lastAPSResult = null
