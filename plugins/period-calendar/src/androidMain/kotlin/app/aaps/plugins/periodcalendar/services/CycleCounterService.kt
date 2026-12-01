@@ -2,7 +2,7 @@ package app.aaps.plugins.periodcalendar.services
 
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.sharedPreferences.SP
+import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.plugins.periodcalendar.model.CycleInterval
 import app.aaps.plugins.periodcalendar.model.CyclePhase
 import app.aaps.plugins.periodcalendar.model.CycleStartRecord
@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
 class CycleCounterService
     @Inject
     constructor(
-        private val sp: SP,
+        private val sp: KeyValueStore,
         private val aapsLogger: AAPSLogger,
     ) {
         companion object {

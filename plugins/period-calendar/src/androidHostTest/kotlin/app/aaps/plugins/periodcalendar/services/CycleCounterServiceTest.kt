@@ -1,6 +1,6 @@
 package app.aaps.plugins.periodcalendar.services
 
-import app.aaps.core.interfaces.sharedPreferences.SP
+import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.plugins.periodcalendar.model.CyclePhase
 import app.aaps.plugins.periodcalendar.model.CycleStartRecord
 import app.aaps.shared.tests.TestBase
@@ -16,7 +16,7 @@ import java.util.Calendar
 
 class CycleCounterServiceTest : TestBase() {
 
-    @Mock lateinit var sp: SP
+    @Mock lateinit var sp: KeyValueStore
 
     private lateinit var sut: CycleCounterService
     private val longs = mutableMapOf<String, Long>()

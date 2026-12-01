@@ -9,7 +9,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.sharedPreferences.SP
+import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.plugins.periodcalendar.R
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -32,7 +32,7 @@ class CycleNotificationService
     @Inject
     constructor(
         private val context: Context,
-        private val sp: SP,
+        private val sp: KeyValueStore,
         private val cycleCounterService: CycleCounterService,
         private val aapsLogger: AAPSLogger,
     ) {
