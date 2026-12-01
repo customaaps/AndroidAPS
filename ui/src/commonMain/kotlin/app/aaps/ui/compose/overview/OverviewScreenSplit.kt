@@ -97,7 +97,6 @@ fun OverviewScreenSplit(
     val sensitivityUiState by chipsViewModel.sensitivityUiState.collectAsStateWithLifecycle()
     val iobUiState by chipsViewModel.iobUiState.collectAsStateWithLifecycle()
     val cobUiState by chipsViewModel.cobUiState.collectAsStateWithLifecycle()
-    val cycleUiState by chipsViewModel.cycleUiState.collectAsStateWithLifecycle()
     val statusState by statusViewModel.uiState.collectAsStateWithLifecycle()
 
     var statusExpanded by rememberSaveable { mutableStateOf(true) }
@@ -147,68 +146,75 @@ fun OverviewScreenSplit(
                             .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.Top
                     ) {
-                        // Above the chips, as in the tablet layout. Beside them it had only the width the
-                        // chips left over and was cut off on a narrow screen ("23:36("). No BG age: the
-                        // BG circle here already shows it.
-                        LargeClock(
-                            bgTimestamp = bgInfoState.bgInfo?.timestamp,
-                            showBgAge = false,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OverviewChipsColumn(
-                            runningMode = runningMode,
-                            runningModeText = runningModeText,
-                            runningModeRemaining = runningModeRemaining,
-                            runningModeProgress = runningModeProgress,
-                            runningModeSceneManaged = runningModeSceneManaged,
-                            smbEnabled = smbEnabled,
-                            profileName = profileName,
-                            isProfileModified = isProfileModified,
-                            profileProgress = profileProgress,
-                            profileSceneManaged = profileSceneManaged,
-                            tempTargetText = tempTargetText,
-                            tempTargetState = tempTargetState,
-                            tempTargetProgress = tempTargetProgress,
-                            tempTargetReason = tempTargetReason,
-                            tempTargetSceneManaged = tempTargetSceneManaged,
-                            tbrState = tbrState,
-            tbrText = tbrText,
-                            iobUiState = iobUiState,
-                            cobUiState = cobUiState,
-                            sensitivityUiState = sensitivityUiState,
-                            cycleUiState = cycleUiState,
-                            onNavigate = onNavigate,
-                            onTbrChipClick = onTbrChipClick,
-                            onIobChipClick = onIobChipClick,
-                            commandsAllowed = commandsAllowed
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            BgInfoSection(
+                                bgInfo = bgInfoState.bgInfo,
+                                timeAgoText = bgInfoState.timeAgoText,
+                                updateProgress = if (calcProgress in 1..99) calcProgress / 100f else 0f
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 8.dp)
+                        ) {
+                            OverviewChipsColumn(
+                                runningMode = runningMode,
+                                runningModeText = runningModeText,
+                                runningModeRemaining = runningModeRemaining,
+                                runningModeProgress = runningModeProgress,
+                                runningModeSceneManaged = runningModeSceneManaged,
+                                smbEnabled = smbEnabled,
+                                profileName = profileName,
+                                isProfileModified = isProfileModified,
+                                profileProgress = profileProgress,
+                                profileSceneManaged = profileSceneManaged,
+                                tempTargetText = tempTargetText,
+                                tempTargetState = tempTargetState,
+                                tempTargetProgress = tempTargetProgress,
+                                tempTargetReason = tempTargetReason,
+                                tempTargetSceneManaged = tempTargetSceneManaged,
+                                tbrState = tbrState,
+                                tbrText = tbrText,
+                                tbrProgress = tbrProgress,
+                                iobUiState = iobUiState,
+                                cobUiState = cobUiState,
+                                sensitivityUiState = sensitivityUiState,
+                                onNavigate = onNavigate,
+                                onTbrChipClick = onTbrChipClick,
+                                onIobChipClick = onIobChipClick,
+                                commandsAllowed = commandsAllowed
+                            )
+                        }
+                    }
+
+                    // On a client, the client status card comes before the status lights
+                    if (config.AAPSCLIENT) {
+                        val nsClientStatus by graphViewModel.nsClientStatusFlow.collectAsStateWithLifecycle()
+                        val flavorTint = when {
+                            config.AAPSCLIENT3 -> AapsTheme.generalColors.flavorClient3Tint
+                            config.AAPSCLIENT2 -> AapsTheme.generalColors.flavorClient2Tint
+                            else               -> AapsTheme.generalColors.flavorClient1Tint
+                        }
+                        AapsClientStatusCard(
+                            statusData = nsClientStatus,
+                            flavorTint = flavorTint
                         )
                     }
 
-                OverviewStatusSection(
-                    sensitivity = sensitivityUiState,
-            sensorStatus = statusState.sensorStatus,
-                    insulinStatus = statusState.insulinStatus,
-                    cannulaStatus = statusState.cannulaStatus,
-                    batteryStatus = statusState.batteryStatus,
-                    showFill = statusState.showFill,
-                    showPumpBatteryChange = statusState.showPumpBatteryChange,
-                    commandsAllowed = commandsAllowed,
-                    onNavigate = onNavigate,
-                    statusLightsDef = statusLightsDef,
-                    expanded = statusExpanded,
-                    onExpandedChange = { statusExpanded = it }
-                )
-
-                if (config.AAPSCLIENT) {
-                    val nsClientStatus by graphViewModel.nsClientStatusFlow.collectAsStateWithLifecycle()
-                    val flavorTint = when {
-                        config.AAPSCLIENT3 -> AapsTheme.generalColors.flavorClient3Tint
-                        config.AAPSCLIENT2 -> AapsTheme.generalColors.flavorClient2Tint
-                        else               -> AapsTheme.generalColors.flavorClient1Tint
-                    }
-                    AapsClientStatusCard(
-                        statusData = nsClientStatus,
-                        flavorTint = flavorTint
+                    OverviewStatusSection(
+                        sensorStatus = statusState.sensorStatus,
+                        insulinStatus = statusState.insulinStatus,
+                        cannulaStatus = statusState.cannulaStatus,
+                        batteryStatus = statusState.batteryStatus,
+                        showFill = statusState.showFill,
+                        showPumpBatteryChange = statusState.showPumpBatteryChange,
+                        commandsAllowed = commandsAllowed,
+                        onNavigate = onNavigate,
+                        statusLightsDef = statusLightsDef,
+                        expanded = statusExpanded,
+                        onExpandedChange = { statusExpanded = it }
                     )
                     // The QuickLaunch toolbar is centred over both columns, so this one needs space at its end too,
                     // like the graphs column has

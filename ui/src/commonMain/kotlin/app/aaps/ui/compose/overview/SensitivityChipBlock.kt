@@ -20,7 +20,11 @@ fun SensitivityChipBlock(
     if (state.asText.isEmpty() && state.isfFrom.isEmpty()) return
 
     var showSensitivityDialog by remember { mutableStateOf(false) }
-    SensitivityChip(state, onClick = { if (state.dialogText.isNotEmpty()) showSensitivityDialog = true }, modifier = modifier)
+    SensitivityChip(
+        state = state,
+        onClick = { if (state.dialogText.isNotEmpty()) showSensitivityDialog = true },
+        modifier = modifier
+    )
     if (showSensitivityDialog) {
         OkCancelDialog(
             title = stringResource(CoreUiStrings.sensitivity),

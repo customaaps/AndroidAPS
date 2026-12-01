@@ -97,7 +97,6 @@ fun OverviewScreenTablet(
     val sensitivityUiState by chipsViewModel.sensitivityUiState.collectAsStateWithLifecycle()
     val iobUiState by chipsViewModel.iobUiState.collectAsStateWithLifecycle()
     val cobUiState by chipsViewModel.cobUiState.collectAsStateWithLifecycle()
-    val cycleUiState by chipsViewModel.cycleUiState.collectAsStateWithLifecycle()
     val statusState by statusViewModel.uiState.collectAsStateWithLifecycle()
 
     var statusExpanded by rememberSaveable { mutableStateOf(true) }
@@ -142,7 +141,6 @@ fun OverviewScreenTablet(
                         BgInfoSection(
                             bgInfo = bgInfoState.bgInfo,
                             timeAgoText = bgInfoState.timeAgoText,
-                            compactTimeAgoText = compactBgAgeText(bgInfoState.ageSeconds),
                             showTimeAgo = false
                         )
                     }
@@ -174,11 +172,11 @@ fun OverviewScreenTablet(
                             tempTargetReason = tempTargetReason,
                             tempTargetSceneManaged = tempTargetSceneManaged,
                             tbrState = tbrState,
-            tbrText = tbrText,
+                            tbrText = tbrText,
+                            tbrProgress = tbrProgress,
                             iobUiState = iobUiState,
                             cobUiState = cobUiState,
                             sensitivityUiState = sensitivityUiState,
-                            cycleUiState = cycleUiState,
                             onNavigate = onNavigate,
                             onTbrChipClick = onTbrChipClick,
                             onIobChipClick = onIobChipClick,
@@ -202,8 +200,7 @@ fun OverviewScreenTablet(
                 }
 
                 OverviewStatusSection(
-                    sensitivity = sensitivityUiState,
-            sensorStatus = statusState.sensorStatus,
+                    sensorStatus = statusState.sensorStatus,
                     insulinStatus = statusState.insulinStatus,
                     cannulaStatus = statusState.cannulaStatus,
                     batteryStatus = statusState.batteryStatus,

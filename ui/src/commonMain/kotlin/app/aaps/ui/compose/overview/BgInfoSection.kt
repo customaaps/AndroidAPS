@@ -2,13 +2,8 @@ package app.aaps.ui.compose.overview
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,16 +21,12 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.TextUnit
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.overview.graph.BgInfoData
 import app.aaps.core.interfaces.overview.graph.BgRange
@@ -43,8 +34,6 @@ import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalAapsScale
 import app.aaps.ui.compose.components.bgSpokenDescription
-import app.aaps.ui.UiStrings
-import app.aaps.core.ui.compose.stringResource
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -80,7 +69,6 @@ fun BgInfoSection(
     modifier: Modifier = Modifier,
     size: Dp = AapsSpacing.bgCircleSize * LocalAapsScale.current,
     showTimeAgo: Boolean = true,
-    compactTimeAgoText: String = timeAgoText,
     updateProgress: Float = 0f
 ) {
     if (bgInfo == null) {
@@ -119,7 +107,6 @@ fun BgInfoSection(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .padding(AapsSpacing.small)
-            .size(size)
             // Merging, not a bare semantics block: a described node is reached by linear screen-reader
             // navigation only when it is a leaf or a merging parent. This one has the value, the delta
             // and the age as children, so unmerged the whole sentence was skipped and those three were
@@ -241,7 +228,7 @@ fun BgInfoSection(
             timeAgo = {
                 if (showTimeAgo) {
                     Text(
-                        text = compactTimeAgoText,
+                        text = timeAgoText,
                         style = AapsTheme.typography.bgTimeAgo,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -302,22 +289,6 @@ private fun LinesInsideRing(
             }
         }
     }
-}
-
-@Composable
-private fun CircleValueText(text: String, style: TextStyle, color: Color, minFontSize: TextUnit) {
-    BasicText(text = text, modifier = Modifier.fillMaxWidth(),
-        style = style.copy(color = color, textAlign = TextAlign.Center, lineHeight = TextUnit.Unspecified),
-        maxLines = 1, softWrap = false,
-        autoSize = TextAutoSize.StepBased(minFontSize = minFontSize, maxFontSize = style.fontSize, stepSize = 1.sp))
-}
-
-/** Full localized age is retained separately for spoken description. */
-@Composable
-internal fun compactBgAgeText(ageSeconds: Long?): String = when {
-    ageSeconds == null || ageSeconds < 0L -> "—"
-    ageSeconds < 60L -> stringResource(UiStrings.overview_bg_age_seconds_short, ageSeconds)
-    else -> stringResource(UiStrings.overview_bg_age_minutes_short, ageSeconds / 60L)
 }
 
 /**

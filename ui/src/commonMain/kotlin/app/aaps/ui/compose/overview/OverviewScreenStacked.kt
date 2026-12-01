@@ -1,5 +1,6 @@
 package app.aaps.ui.compose.overview
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,7 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -95,113 +97,113 @@ fun OverviewScreenStacked(
     val sensitivityUiState by chipsViewModel.sensitivityUiState.collectAsStateWithLifecycle()
     val iobUiState by chipsViewModel.iobUiState.collectAsStateWithLifecycle()
     val cobUiState by chipsViewModel.cobUiState.collectAsStateWithLifecycle()
-    val cycleUiState by chipsViewModel.cycleUiState.collectAsStateWithLifecycle()
     val statusState by statusViewModel.uiState.collectAsStateWithLifecycle()
 
     var statusExpanded by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(paddingValues)
-            .verticalScroll(rememberScrollState())
-    ) {
-        ActiveSceneBanner(
-            activeState = activeSceneState,
-            expired = sceneExpired,
-            chainTargetName = activeSceneChainTargetName,
-            onEndClick = onEndScene,
-            onDismiss = onDismissScene,
-            endEnabled = endSceneEnabled,
-            formatDuration = formatDuration
-        )
-        eatReminderBanner()
-        // A large enough portrait can keep the profile/mode controls beside the BG
-        // ring as well. On narrow phones they stay above, retaining usable touch targets
-        // and full values for the right-hand ISF/CR block.
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val primaryBesideBg = maxWidth >= 400.dp * LocalDensity.current.fontScale
-            Column {
-                if (!primaryBesideBg) {
-                    OverviewPrimaryChips(
-                        runningMode = runningMode, runningModeText = runningModeText,
-                        runningModeRemaining = runningModeRemaining, runningModeProgress = runningModeProgress,
-                        runningModeSceneManaged = runningModeSceneManaged, smbEnabled = smbEnabled,
-                        profileName = profileName, isProfileModified = isProfileModified,
-                        profileProgress = profileProgress, profileSceneManaged = profileSceneManaged,
-                        onNavigate = onNavigate, commandsAllowed = commandsAllowed,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        BgInfoSection(
-                            bgInfo = bgInfoState.bgInfo,
-                            timeAgoText = bgInfoState.timeAgoText
-                        )
-                    }
-                    OverviewChipsColumn(
-                        runningMode = runningMode,
-                        runningModeText = runningModeText,
-                        runningModeRemaining = runningModeRemaining,
-                        runningModeProgress = runningModeProgress,
-                        runningModeSceneManaged = runningModeSceneManaged,
-                        smbEnabled = smbEnabled,
-                        profileName = profileName,
-                        isProfileModified = isProfileModified,
-                        profileProgress = profileProgress,
-                        profileSceneManaged = profileSceneManaged,
-                        tempTargetText = tempTargetText,
-                        tempTargetState = tempTargetState,
-                        tempTargetProgress = tempTargetProgress,
-                        tempTargetReason = tempTargetReason,
-                        tempTargetSceneManaged = tempTargetSceneManaged,
-                        tbrState = tbrState,
-                        tbrText = tbrText,
-                        iobUiState = iobUiState,
-                        cobUiState = cobUiState,
-                        sensitivityUiState = sensitivityUiState,
-                        cycleUiState = cycleUiState,
-                        onNavigate = onNavigate,
-                        onTbrChipClick = onTbrChipClick,
-                        onIobChipClick = onIobChipClick,
-                        commandsAllowed = commandsAllowed,
-                        showPrimaryChips = primaryBesideBg,
-                        showDynamicValues = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 8.dp)
-                    )
+    // BG, the chips, the client card and the status lights stay at the top; only the graphs scroll, so
+    // all the state stays in view while the graphs are read. That needs height, see PINNED_LAYOUT_MIN_HEIGHT:
+    // in a short window everything scrolls together. Measured outside the padding, so showing and hiding
+    // the top bar does not switch it. Above them the version has its own line, so it is not drawn over BG.
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val pinned = maxHeight >= PINNED_LAYOUT_MIN_HEIGHT
+        val scrollState = rememberScrollState()
+        val graphs: @Composable () -> Unit = {
+            GraphsSection(
+                graphViewModel = graphViewModel, isSimpleMode = isSimpleMode, iobText = iobUiState.text, cobText = cobUiState.text,
+                overlaidBarsHeight = overlaidBarsHeight
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .then(if (pinned) Modifier else Modifier.verticalScroll(scrollState))
+        ) {
+            // The version above the content, in its own line, so it is not drawn over BG. While the top bar
+            // is hidden the menu button is on the left of this line, its lines level with the version text
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = if (onCompactMenuClick != null) VERSION_LINE_MIN_HEIGHT else 0.dp)
+            ) {
+                VersionOverlay(modifier = Modifier.align(Alignment.CenterEnd))
+                if (onCompactMenuClick != null) {
+                    CompactMenuButton(onClick = onCompactMenuClick, modifier = ZeroSizeInLine, iconLift = COMPACT_MENU_ICON_LIFT)
                 }
             }
-        }
-        OverviewStatusSection(
-            sensitivity = sensitivityUiState,
-            sensorStatus = statusState.sensorStatus,
-            insulinStatus = statusState.insulinStatus,
-            cannulaStatus = statusState.cannulaStatus,
-            batteryStatus = statusState.batteryStatus,
-            showFill = statusState.showFill,
-            showPumpBatteryChange = statusState.showPumpBatteryChange,
-            commandsAllowed = commandsAllowed,
-            onNavigate = onNavigate,
-            statusLightsDef = statusLightsDef,
-            expanded = statusExpanded,
-            onExpandedChange = { statusExpanded = it },
-            equipmentSingleRow = true
-        )
+            ActiveSceneBanner(
+                activeState = activeSceneState,
+                expired = sceneExpired,
+                chainTargetName = activeSceneChainTargetName,
+                onEndClick = onEndScene,
+                onDismiss = onDismissScene,
+                endEnabled = endSceneEnabled,
+                formatDuration = formatDuration
+            )
+            eatReminderBanner()
+            // Right under the version line and at the top of the row: BG is the first thing on the screen. The
+            // chips column is taller than the circle, so bottom alignment pushed the circle down.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    BgInfoSection(
+                        bgInfo = bgInfoState.bgInfo,
+                        timeAgoText = bgInfoState.timeAgoText,
+                        updateProgress = if (calcProgress in 1..99) calcProgress / 100f else 0f
+                    )
+                }
 
-        if (config.AAPSCLIENT) {
-            val nsClientStatus by graphViewModel.nsClientStatusFlow.collectAsStateWithLifecycle()
-            val flavorTint = when {
-                config.AAPSCLIENT3 -> AapsTheme.generalColors.flavorClient3Tint
-                config.AAPSCLIENT2 -> AapsTheme.generalColors.flavorClient2Tint
-                else               -> AapsTheme.generalColors.flavorClient1Tint
+                OverviewChipsColumn(
+                    runningMode = runningMode,
+                    runningModeText = runningModeText,
+                    runningModeRemaining = runningModeRemaining,
+                    runningModeProgress = runningModeProgress,
+                    runningModeSceneManaged = runningModeSceneManaged,
+                    smbEnabled = smbEnabled,
+                    profileName = profileName,
+                    isProfileModified = isProfileModified,
+                    profileProgress = profileProgress,
+                    profileSceneManaged = profileSceneManaged,
+                    tempTargetText = tempTargetText,
+                    tempTargetState = tempTargetState,
+                    tempTargetProgress = tempTargetProgress,
+                    tempTargetReason = tempTargetReason,
+                    tempTargetSceneManaged = tempTargetSceneManaged,
+                    tbrState = tbrState,
+                    tbrText = tbrText,
+                    tbrProgress = tbrProgress,
+                    iobUiState = iobUiState,
+                    cobUiState = cobUiState,
+                    sensitivityUiState = sensitivityUiState,
+                    onNavigate = onNavigate,
+                    onTbrChipClick = onTbrChipClick,
+                    onIobChipClick = onIobChipClick,
+                    commandsAllowed = commandsAllowed,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp)
+                )
+            }
+
+            // On a client, the client status card comes before the status lights
+            if (config.AAPSCLIENT) {
+                val nsClientStatus by graphViewModel.nsClientStatusFlow.collectAsStateWithLifecycle()
+                val flavorTint = when {
+                    config.AAPSCLIENT3 -> AapsTheme.generalColors.flavorClient3Tint
+                    config.AAPSCLIENT2 -> AapsTheme.generalColors.flavorClient2Tint
+                    else               -> AapsTheme.generalColors.flavorClient1Tint
+                }
+                AapsClientStatusCard(
+                    statusData = nsClientStatus,
+                    flavorTint = flavorTint
+                )
             }
 
             OverviewStatusSection(
