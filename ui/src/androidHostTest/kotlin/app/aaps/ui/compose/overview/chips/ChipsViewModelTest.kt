@@ -4,7 +4,6 @@ import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.IobCobCalculator
-import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.overview.SensitivityOverview
 import app.aaps.core.interfaces.overview.graph.CobGraphData
 import app.aaps.core.interfaces.overview.graph.IobGraphData
@@ -31,7 +30,6 @@ internal class ChipsViewModelTest {
 
     @Mock private lateinit var cache: OverviewDataCache
     @Mock private lateinit var iobCobCalculator: IobCobCalculator
-    @Mock private lateinit var activePlugin: ActivePlugin
     @Mock private lateinit var loop: Loop
     @Mock private lateinit var config: Config
     @Mock private lateinit var persistenceLayer: PersistenceLayer
@@ -51,7 +49,7 @@ internal class ChipsViewModelTest {
         whenever(cache.iobGraphFlow).thenReturn(MutableStateFlow(IobGraphData(emptyList(), emptyList())))
         whenever(cache.cobGraphFlow).thenReturn(MutableStateFlow(CobGraphData(emptyList(), emptyList())))
         whenever(cache.predictionsFlow).thenReturn(MutableStateFlow(emptyList()))
-        sut = ChipsViewModel(cache, iobCobCalculator, activePlugin, loop, config, persistenceLayer, sensitivityOverview, rh, decimalFormatter, rxBus)
+        sut = ChipsViewModel(cache, iobCobCalculator, loop, config, persistenceLayer, sensitivityOverview, rh, decimalFormatter, rxBus)
     }
 
     @AfterEach
