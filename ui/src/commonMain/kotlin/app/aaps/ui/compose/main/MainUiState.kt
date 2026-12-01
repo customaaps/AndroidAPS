@@ -52,7 +52,9 @@ data class MainUiState(
     /** Share of the TBR's time that has passed, 0 with no end */
     val tbrProgress: Float = 0f,
     // SMB enabled in APS preferences — drives a small triangle marker on the running-mode chip
-    val smbEnabled: Boolean = false
+    val smbEnabled: Boolean = false,
+    // QuickWizard entries for the treatment bottom sheet
+    val quickWizardItems: List<QuickWizardItem> = emptyList()
 )
 
 @Immutable

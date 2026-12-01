@@ -21,7 +21,8 @@ import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.aps.IsfForCarbs
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.utils.MidnightUtils
+import app.aaps.core.data.time.SystemTimeZone
+import app.aaps.core.interfaces.utils.MidnightTime
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -81,7 +82,7 @@ class SensitivityOverviewImpl(
         val isfMgdl = snapshot?.profileIsfMgdl.positive() ?: profile?.getProfileIsfMgdl().positive()
         val variableSens = snapshot?.effectiveIsf.positive() ?: request?.variableSens.positive() ?: 0.0
         val profileCr = snapshot?.profileCarbRatio.positive()
-            ?: profile?.getIcTimeFromMidnight(MidnightUtils.secondsFromMidnight(dateUtil.now())).positive()
+            ?: profile?.getIcTimeFromMidnight(MidnightTime.secondsFromMidnight(dateUtil.now(), SystemTimeZone.current())).positive()
         val usedCr = snapshot?.carbRatio.positive()
             ?: request?.oapsProfile?.carb_ratio.positive()
             ?: request?.oapsProfileAutoIsf?.carb_ratio.positive()

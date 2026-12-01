@@ -42,7 +42,8 @@ import app.aaps.core.keys.interfaces.withEntries
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
-import app.aaps.core.utils.MidnightUtils
+import app.aaps.core.data.time.SystemTimeZone
+import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.plugins.constraints.ConstraintsStrings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -150,7 +151,7 @@ class SafetyPlugin(
         if (start == null || end == null) return "invalid night mode time"
         if (start == end) return "empty night mode window"
 
-        val currentMin = MidnightUtils.secondsFromMidnight(dateUtil.now()) / 60
+        val currentMin = MidnightTime.secondsFromMidnight(dateUtil.now(), SystemTimeZone.current()) / 60
         val offset = preferences.getRaw(UnitDoubleKey.NightModeBgOffset).roundToInt()
 
         aapsLogger.debug(LTag.CONSTRAINTS, "Night mode: start=$start, end=$end, offset=${bgDisplay(offset.toDouble(), profile.units)}")
