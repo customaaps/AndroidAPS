@@ -13,6 +13,7 @@ import app.aaps.ui.compose.careDialog.CareDialogViewModel
 import app.aaps.ui.compose.fillDialog.FillDialogViewModel
 import app.aaps.ui.compose.scenes.wizard.SceneWizardViewModel
 import app.aaps.ui.compose.wizardDialog.WizardDialogViewModel
+import androidx.lifecycle.ViewModelStore
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -74,6 +75,14 @@ class ContributedViewModelsTest {
         // screen's state, and the annotation that does that is a single word.
         val root = testRoot()
         val provider = root.viewModelProviders.getValue(ObjectivesViewModel::class)
-        assertThat(provider()).isNotSameInstanceAs(provider())
+        val first = provider()
+        val second = provider()
+        assertThat(first).isNotSameInstanceAs(second)
+        // Building the objectives view model starts its own refresh coroutines. A test that never opens
+        // the screen has to stop them, or they outlive it and fail whichever test runs next.
+        val store = ViewModelStore()
+        store.put("first", first)
+        store.put("second", second)
+        store.clear()
     }
 }
