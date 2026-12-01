@@ -37,9 +37,9 @@ class GraphSeriesBottomSheetTest {
     @Test
     fun theLastChipCanBeReachedAndSelectedInAShortWindow() {
         // The last chip of the real list, so the test follows the list when a series is added
-        assertThat(CONFIGURABLE_SERIES.last()).isEqualTo(SeriesType.IOB_TH_EFFECTIVE)
+        assertThat(CONFIGURABLE_SERIES.last()).isEqualTo(SeriesType.ACTIVITY)
         val ctx: Context = RuntimeEnvironment.getApplication()
-        val lastChip = ctx.getString(CoreUiR.string.iobThEffective_shortname)
+        val lastChip = ctx.getString(CoreUiR.string.graph_series_activity)
         var selected by mutableStateOf(emptyList<SeriesType>())
         compose.setContent {
             MaterialTheme {
