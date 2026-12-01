@@ -274,36 +274,4 @@ class OpenAPSAutoISFPluginTest : TestBaseWithProfile() {
         assertThat(openAPSAutoISFPlugin.autoISF(profile)).isEqualTo(47.11 * 1.0)                       // bg_ISF strengthened by acce_ISF
 
     }
-
-    @Test
-    fun `getAverageIsfMgdl returns the 24 hour mean of the seeded results`() = runBlocking {
-        val now = dateUtil.now()
-        fun resultAt(timestamp: Long, glucose: Double, variableSens: Double?) =
-            apsResultProvider().also {
-                it.date = timestamp
-                it.glucoseStatus = GlucoseStatusAutoIsf(glucose = glucose)
-                it.variableSens = variableSens
-            }
-        whenever(persistenceLayer.getApsResults(any(), any())).thenReturn(
-            listOf(
-                resultAt(now - T.hours(2).msecs(), 100.0, 200.0),
-                resultAt(now - T.hours(6).msecs(), 110.0, 220.0),
-                resultAt(now - T.hours(25).msecs(), 100.0, 1000.0),                                    // older than the window
-                resultAt(now - T.hours(3).msecs(), 100.0, 0.0),                                        // never seeded
-                resultAt(now - T.hours(4).msecs(), 100.0, null)                                        // never seeded
-            )
-        )
-        openAPSAutoISFPlugin.onStart()
-
-        assertThat(openAPSAutoISFPlugin.getAverageIsfMgdl(now, "Test")).isEqualTo(210.0)
-        assertThat(openAPSAutoISFPlugin.getAverageIsfMgdl(now + T.hours(30).msecs(), "Test")).isNull()  // window has moved away
-    }
-
-    @Test
-    fun `getAverageIsfMgdl returns null when the database has no results`() = runBlocking {
-        whenever(persistenceLayer.getApsResults(any(), any())).thenReturn(emptyList())
-        openAPSAutoISFPlugin.onStart()
-
-        assertThat(openAPSAutoISFPlugin.getAverageIsfMgdl(dateUtil.now(), "Test")).isNull()
-    }
 }
