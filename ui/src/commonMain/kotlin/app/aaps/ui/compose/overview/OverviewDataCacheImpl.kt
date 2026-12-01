@@ -15,7 +15,6 @@ import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.endOf
-import app.aaps.core.data.model.latestRunningAt
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.aps.Loop
@@ -68,6 +67,8 @@ import app.aaps.core.interfaces.overview.graph.RunningModeSegment
 import app.aaps.core.interfaces.overview.graph.SeriesType
 import app.aaps.core.interfaces.overview.graph.StepsGraphData
 import app.aaps.core.interfaces.overview.graph.TargetLineData
+import app.aaps.core.interfaces.overview.graph.buildTargetLine
+import app.aaps.core.interfaces.overview.graph.targetMiddleMgdl
 import app.aaps.core.interfaces.overview.graph.TbrDisplayData
 import app.aaps.core.interfaces.overview.graph.TbrState
 import app.aaps.core.interfaces.overview.graph.TempTargetDisplayData
@@ -86,11 +87,13 @@ import app.aaps.core.interfaces.rx.events.EventBucketedDataCreated
 import app.aaps.core.interfaces.rx.events.EventLoopUpdateGui
 import app.aaps.core.interfaces.rx.events.EventNewOpenLoopNotification
 import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
+import app.aaps.core.interfaces.ui.UiRestart
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.interfaces.utils.Translator
 import app.aaps.core.interfaces.utils.TrendCalculator
+import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.interfaces.workflow.CalculationSignals
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringKey
@@ -98,6 +101,7 @@ import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.extensions.apsAdjustedTargetMgdl
 import app.aaps.core.objects.extensions.convertedToAbsolute
+import app.aaps.core.objects.extensions.fromGv
 import app.aaps.core.objects.extensions.target
 import app.aaps.core.objects.profile.ProfileSealed
 import app.aaps.core.ui.CoreUiStrings
@@ -124,6 +128,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.max
 
 /**
@@ -192,6 +197,8 @@ class OverviewDataCacheImpl(
     private val decimalFormatter: DecimalFormatter,
     private val translator: Translator,
     private val rh: TextResolver,
+    private val uiRestart: UiRestart,
+    fabricPrivacy: FabricPrivacy,
     @Assisted val signals: CalculationSignals,
     @Assisted val observeDatabase: Boolean
 ) : OverviewDataCache {
@@ -199,6 +206,13 @@ class OverviewDataCacheImpl(
     // Lazy lookup breaks the cache ↔ iobCobCalculator construction cycle.
     // Only used on DB-observation paths (observeDatabase == true).
     private val iobCobCalculator: IobCobCalculator get() = iobCobCalculatorProvider()
+
+    // Every graph value goes through this before it is stored in a flow, see NonFiniteGraphValues
+    private val nonFinite = NonFiniteGraphValues(fabricPrivacy)
+
+    private fun List<GraphDataPoint>.finite(series: String): List<GraphDataPoint> = nonFinite.drop(series, this, { it.timestamp }, { it.value })
+
+    private fun List<BgDataPoint>.finiteBg(series: String): List<BgDataPoint> = nonFinite.drop(series, this, { it.timestamp }, { it.value })
 
     private val scope = CoroutineScope(SupervisorJob() + aapsIoDispatcher)
 
@@ -560,6 +574,24 @@ class OverviewDataCacheImpl(
                 }
             }
 
+            // A language change or an import rebuilds the screens, but the texts held here were built in
+            // the old language or from the old settings, and nothing in the database changed to say so.
+            // Without this the BG circle still said "stabilní" to a screen reader after a switch to
+            // Romanian. Read everything that holds text again, like after a wipe but without the reset.
+            scope.launch {
+                uiRestart.signal.drop(1).collect {
+                    aapsLogger.debug(LTag.UI, "OverviewDataCache: UI restart, reloading texts")
+                    updateBgInfoFromDatabase()
+                    updateProfileFromDatabase()
+                    updateTempTargetFromDatabase()
+                    updateRunningModeFromDatabase()
+                    updateTbrFromDatabase()
+                    rebuildTreatmentGraph()
+                    rebuildEpsGraph()
+                    if (config.AAPSCLIENT) rebuildNsClientStatus()
+                }
+            }
+
             // NSClient status: initial load + rxBus subscription + 60s ticker — but only while
             // the nsClientStatusFlow has observers. The cache is a singleton, so without this
             // gate the 60s rebuild would fire 24/7 even though the flow is only consumed by the
@@ -782,7 +814,10 @@ class OverviewDataCacheImpl(
             timestamp = activeTb?.timestamp ?: 0L,
             duration = activeTb?.duration ?: 0L,
             absoluteRate = basalData.tempBasalAbsolute,
-            profileRate = basalData.basal
+            profileRate = basalData.basal,
+            // From the actual rate and the profile basal, so it is the same for pumps that set a TBR
+            // in % and in U/h
+            percent = if (state != TbrState.NONE && basalData.basal > 0.0) (basalData.tempBasalAbsolute / basalData.basal * 100).roundToInt() else null
         )
     }
 
@@ -795,15 +830,15 @@ class OverviewDataCacheImpl(
     }
 
     override fun updateBgReadings(data: List<BgDataPoint>) {
-        _bgReadingsFlow.value = data
+        _bgReadingsFlow.value = data.finiteBg("BG readings")
     }
 
     override fun updateBucketedData(data: List<BgDataPoint>) {
-        _bucketedDataFlow.value = data
+        _bucketedDataFlow.value = data.finiteBg("bucketed BG")
     }
 
     override fun updatePredictions(data: List<BgDataPoint>) {
-        _predictionsFlow.value = data
+        _predictionsFlow.value = data.finiteBg("BG predictions")
     }
 
     override fun updateBgInfo(data: BgInfoData?) {
@@ -811,47 +846,50 @@ class OverviewDataCacheImpl(
     }
 
     override fun updateIobGraph(data: IobGraphData) {
-        _iobGraphFlow.value = data
+        _iobGraphFlow.value = IobGraphData(iob = data.iob.finite("IOB"), predictions = data.predictions.finite("IOB predictions"))
     }
 
     override fun updateAbsIobGraph(data: AbsIobGraphData) {
-        _absIobGraphFlow.value = data
+        _absIobGraphFlow.value = AbsIobGraphData(absIob = data.absIob.finite("absolute IOB"))
     }
 
     override fun updateCobGraph(data: CobGraphData) {
-        _cobGraphFlow.value = data
+        _cobGraphFlow.value = CobGraphData(
+            cob = data.cob.finite("COB"),
+            failOverPoints = nonFinite.drop("COB failover", data.failOverPoints, { it.timestamp }, { it.cobValue })
+        )
     }
 
     override fun updateActivityGraph(data: ActivityGraphData) {
-        _activityGraphFlow.value = data
+        _activityGraphFlow.value = ActivityGraphData(activity = data.activity.finite("activity"), activityPrediction = data.activityPrediction.finite("activity prediction"))
     }
 
     override fun updateBgiGraph(data: BgiGraphData) {
-        _bgiGraphFlow.value = data
+        _bgiGraphFlow.value = BgiGraphData(bgi = data.bgi.finite("BGI"), bgiPrediction = data.bgiPrediction.finite("BGI prediction"))
     }
 
     override fun updateDeviationsGraph(data: DeviationsGraphData) {
-        _deviationsGraphFlow.value = data
+        _deviationsGraphFlow.value = DeviationsGraphData(deviations = nonFinite.drop("deviations", data.deviations, { it.timestamp }, { it.value }))
     }
 
     override fun updateRatioGraph(data: RatioGraphData) {
-        _ratioGraphFlow.value = data
+        _ratioGraphFlow.value = RatioGraphData(ratio = data.ratio.finite("sensitivity ratio"))
     }
 
     override fun updateDevSlopeGraph(data: DevSlopeGraphData) {
-        _devSlopeGraphFlow.value = data
+        _devSlopeGraphFlow.value = DevSlopeGraphData(dsMax = data.dsMax.finite("deviation slope max"), dsMin = data.dsMin.finite("deviation slope min"))
     }
 
     override fun updateVarSensGraph(data: VarSensGraphData) {
-        _varSensGraphFlow.value = data
+        _varSensGraphFlow.value = VarSensGraphData(varSens = data.varSens.finite("variable sensitivity"))
     }
 
     override fun updateHeartRateGraph(data: HeartRateGraphData) {
-        _heartRateGraphFlow.value = data
+        _heartRateGraphFlow.value = HeartRateGraphData(segments = data.segments.map { it.finite("heart rate") }.filter { it.isNotEmpty() })
     }
 
     override fun updateStepsGraph(data: StepsGraphData) {
-        _stepsGraphFlow.value = data
+        _stepsGraphFlow.value = StepsGraphData(steps = data.steps.finite("steps"))
     }
 
     override fun updateAcceIsfGraph(data: AcceIsfGraphData) {
@@ -1001,12 +1039,13 @@ class OverviewDataCacheImpl(
                 )
             }
 
+        // Extended boluses are drawn at their amount, the rate is only in the label
         _treatmentGraphFlow.value = TreatmentGraphData(
-            boluses = bolusPoints,
-            carbs = carbsPoints,
-            extendedBoluses = extendedBolusPoints,
-            therapyEvents = therapyEventPoints,
-            calibrations = calibrationPoints
+            boluses = nonFinite.drop("boluses", bolusPoints, { it.timestamp }, { it.amount }),
+            carbs = nonFinite.drop("carbs", carbsPoints, { it.timestamp }, { it.amount }),
+            extendedBoluses = nonFinite.drop("extended boluses", extendedBolusPoints, { it.timestamp }, { it.amount }),
+            therapyEvents = nonFinite.drop("therapy event glucose", therapyEventPoints, { it.timestamp }, { it.glucoseUserUnits }),
+            calibrations = nonFinite.drop("calibrations", calibrationPoints, { it.timestamp }, { it.fingerstickUserUnits })
         )
     }
 
@@ -1033,7 +1072,7 @@ class OverviewDataCacheImpl(
             }
     }
 
-    private suspend fun rebuildRunningModeGraph() = runningModeRebuildMutex.withLock {
+    private suspend fun rebuildRunningModeGraph(): Unit = runningModeRebuildMutex.withLock {
         val (fromTime, toTime) = graphTimeRange() ?: return
         val endTime = graphEndTime(toTime)
 
@@ -1064,7 +1103,7 @@ class OverviewDataCacheImpl(
         _runningModeGraphFlow.value = RunningModeGraphData(segments = mergeRunningModeSegments(samples, endTime))
     }
 
-    private suspend fun rebuildTargetLine() = targetLineRebuildMutex.withLock {
+    private suspend fun rebuildTargetLine(): Unit = targetLineRebuildMutex.withLock {
         val (fromTime, toTime) = graphTimeRange() ?: return
         val profile = profileFunction.getProfile() ?: return
         val endTime = graphEndTime(toTime)
@@ -1076,26 +1115,10 @@ class OverviewDataCacheImpl(
         val temporaryTargets = (persistenceLayer.getTemporaryTargetsActiveAt(fromTime) +
             persistenceLayer.getTemporaryTargetDataFromTime(fromTime, true)).distinctBy { it.id }
 
-        val targets = mutableListOf<GraphDataPoint>()
-        var lastTarget = -1.0
-        var time = fromTime
-        while (time < endTime) {
-            val tt = temporaryTargets.latestRunningAt(time) { it.duration }
-            val value = if (tt != null) {
-                profileUtil.fromMgdlToUnits(tt.target())
-            } else {
-                profileUtil.fromMgdlToUnits((profile.getTargetLowMgdl(time) + profile.getTargetHighMgdl(time)) / 2)
-            }
-            if (value != lastTarget) {
-                targets.add(GraphDataPoint(time, value))
-                lastTarget = value
-            }
-            time += 5 * 60 * 1000L
-        }
-        // Final point
-        if (lastTarget >= 0.0) targets.add(GraphDataPoint(endTime, lastTarget))
+        // The same step line the watch gets (DataHandlerMobile.sendTreatments)
+        val targets = buildTargetLine(fromTime, endTime, temporaryTargets, profile::targetMiddleMgdl) { profileUtil.fromMgdlToUnits(it) }
 
-        _targetLineFlow.value = TargetLineData(targets)
+        _targetLineFlow.value = TargetLineData(targets.finite("target line"))
     }
 
     /**
@@ -1115,7 +1138,7 @@ class OverviewDataCacheImpl(
      * the freshest range always wins. Reading the range before taking the lock would leave the bug
      * in place.
      */
-    private suspend fun rebuildBasalGraph() = basalRebuildMutex.withLock {
+    private suspend fun rebuildBasalGraph(): Unit = basalRebuildMutex.withLock {
         val (fromTime, toTime) = graphTimeRange() ?: return
         val endTime = graphEndTime(toTime)
         val profileBasal = mutableListOf<GraphDataPoint>()
@@ -1173,7 +1196,12 @@ class OverviewDataCacheImpl(
         if (lastProfileBasal >= 0.0) profileBasal.add(GraphDataPoint(endTime, lastProfileBasal))
         if (lastActualBasal >= 0.0) actualBasal.add(GraphDataPoint(endTime, lastActualBasal))
 
-        _basalGraphFlow.value = BasalGraphData(profileBasal, actualBasal, maxBasal)
+        val finiteProfileBasal = profileBasal.finite("profile basal")
+        val finiteActualBasal = actualBasal.finite("actual basal")
+        // max() passes a NaN on, so a single bad rate would have made maxBasal NaN as well. Every rate
+        // is in one of the two lists (a point is added at each change), so this is the same maximum.
+        val finiteMaxBasal = if (maxBasal.isFinite()) maxBasal else (finiteProfileBasal + finiteActualBasal).maxOfOrNull { it.value }?.coerceAtLeast(0.0) ?: 0.0
+        _basalGraphFlow.value = BasalGraphData(finiteProfileBasal, finiteActualBasal, finiteMaxBasal)
 
         // Everything needed to see a short line for what it is, without a second run. The last
         // point of each series is the end the user actually sees, so comparing it against `now`
@@ -1200,11 +1228,11 @@ class OverviewDataCacheImpl(
         val pumpItem = processedDeviceStatusData.pumpData?.let { pumpData ->
             val level = when {
                 pumpData.clock + URGENT_CLOCK_MINUTES * 60 * 1000L < now                          -> AapsClientLevel.URGENT
-                pumpData.reservoir < URGENT_RESERVOIR                                             -> AapsClientLevel.URGENT
+                pumpData.reservoir.let { it != null && it < URGENT_RESERVOIR }                  -> AapsClientLevel.URGENT
                 pumpData.isPercent && pumpData.percent < URGENT_BATTERY_PERCENT                   -> AapsClientLevel.URGENT
                 !pumpData.isPercent && pumpData.voltage > 0 && pumpData.voltage < URGENT_BATTERY_VOLTAGE -> AapsClientLevel.URGENT
                 pumpData.clock + WARN_CLOCK_MINUTES * 60 * 1000L < now                            -> AapsClientLevel.WARN
-                pumpData.reservoir < WARN_RESERVOIR                                               -> AapsClientLevel.WARN
+                pumpData.reservoir.let { it != null && it < WARN_RESERVOIR }                    -> AapsClientLevel.WARN
                 pumpData.isPercent && pumpData.percent < WARN_BATTERY_PERCENT                     -> AapsClientLevel.WARN
                 !pumpData.isPercent && pumpData.voltage > 0 && pumpData.voltage < WARN_BATTERY_VOLTAGE -> AapsClientLevel.WARN
                 else                                                                              -> AapsClientLevel.INFO
@@ -1258,10 +1286,12 @@ class OverviewDataCacheImpl(
             )
         } else null
 
-        val uploaderItem = if (processedDeviceStatusData.uploaderMap.isNotEmpty()) {
+        // Only the phones that still report: a phone switched off kept its last battery level (#5547)
+        val uploaders = processedDeviceStatusData.activeUploaders
+        val uploaderItem = if (uploaders.isNotEmpty()) {
             var minBattery = 100
             var isCharging = false
-            for ((_, uploader) in processedDeviceStatusData.uploaderMap) {
+            for ((_, uploader) in uploaders) {
                 if (uploader.battery <= minBattery) {
                     minBattery = uploader.battery
                     isCharging = uploader.isCharging == true
@@ -1270,7 +1300,7 @@ class OverviewDataCacheImpl(
             // Match original format: "ᴪ 93%" or "93%"
             val minBatteryText = rh.gs(CoreUiStrings.units_format_percent, minBattery)
             val value = if (isCharging) rh.gs(CoreUiStrings.value_with_unit, "⚡", minBatteryText) else minBatteryText
-            val dialogText = processedDeviceStatusData.uploaderMap.entries.joinToString("\n") { (device, uploader) ->
+            val dialogText = uploaders.entries.joinToString("\n") { (device, uploader) ->
                 val line = rh.gs(InterfacesStrings.confirmation_line, device, rh.gs(CoreUiStrings.units_format_percent, uploader.battery))
                 if (uploader.isCharging == true) rh.gs(CoreUiStrings.value_with_unit, line, "⚡") else line
             }
@@ -1288,19 +1318,19 @@ class OverviewDataCacheImpl(
 
     private suspend fun rebuildHeartRateGraph() {
         val (fromTime, toTime) = graphTimeRange() ?: return
-        val heartRates = persistenceLayer.getHeartRatesFromTimeToTime(fromTime, toTime)
-            .filter { it.isValid }
-            // Plot at sampling start: HR.timestamp is the end of the sampling period (matches legacy HeartRateDataPoint.getX())
-            .map { hr -> GraphDataPoint(timestamp = hr.timestamp - hr.duration, value = hr.beatsPerMinute) }
-        _heartRateGraphFlow.value = HeartRateGraphData(heartRates)
+        val heartRates = persistenceLayer.getHeartRatesFromTimeToTime(fromTime, toTime).filter { it.isValid }
+        updateHeartRateGraph(HeartRateGraphData(heartRateSegments(heartRates)))
     }
 
     private suspend fun rebuildStepsGraph() {
         val (fromTime, toTime) = graphTimeRange() ?: return
         val steps = persistenceLayer.getStepsCountFromTimeToTime(fromTime, toTime)
             .filter { it.isValid }
-            .map { sc -> GraphDataPoint(timestamp = sc.timestamp, value = sc.steps5min.toDouble()) }
-        _stepsGraphFlow.value = StepsGraphData(steps)
+            // The watch stores each sample once per duration (5 to 180 min), all with the same steps5min
+            .distinctBy { it.timestamp }
+            // Plot at the start of the 5 minutes steps5min counts: SC.timestamp is their end
+            .map { sc -> GraphDataPoint(timestamp = sc.timestamp - T.mins(5).msecs(), value = sc.steps5min.toDouble()) }
+        updateStepsGraph(StepsGraphData(steps))
     }
 
     override fun reset() {
@@ -1346,6 +1376,41 @@ class OverviewDataCacheImpl(
 
 /** Rounds [time] up to the next full minute, as `AutosensDataStore.roundUpTime` does for the IOB caches. */
 internal fun roundUpToMinute(time: Long): Long = if (time % 60_000L == 0L) time else (time / 60_000L + 1) * 60_000L
+
+/** The longest time without heart rate readings that the line is still drawn across. */
+internal val HEART_RATE_MAX_GAP = T.mins(5).msecs()
+
+/**
+ * The heart rate [readings] as stretches of a line. Each reading is plotted at its start, because
+ * `HR.timestamp` is the end of the time it was measured over (as the legacy `HeartRateDataPoint`).
+ * A new stretch starts when a reading starts more than [HEART_RATE_MAX_GAP] after the end of the one
+ * before it: the device was off or not worn, and a line across that time would show values nobody
+ * measured. A shorter hole, such as a minute the AAPS watch app could not measure, does not break it.
+ *
+ * The gap is measured with the duration of each reading, because the sources send at different rates:
+ * the AAPS watch app once a minute, Garmin as often as its watch face asks.
+ *
+ * Each stretch ends with the end of its last reading, at the same value. So the line reaches as far as
+ * the readings go, and a lone reading is drawn too, as a short flat line.
+ */
+internal fun heartRateSegments(readings: List<HR>): List<List<GraphDataPoint>> {
+    val segments = mutableListOf<List<GraphDataPoint>>()
+    var segment = mutableListOf<GraphDataPoint>()
+    var previous: HR? = null
+    for (hr in readings.sortedBy { it.timestamp }) {
+        val start = hr.timestamp - hr.duration
+        previous?.let { last ->
+            if (start > last.timestamp + HEART_RATE_MAX_GAP) {
+                segments += segment + GraphDataPoint(last.timestamp, last.beatsPerMinute)
+                segment = mutableListOf()
+            }
+        }
+        segment += GraphDataPoint(start, hr.beatsPerMinute)
+        previous = hr
+    }
+    previous?.let { last -> segments += segment + GraphDataPoint(last.timestamp, last.beatsPerMinute) }
+    return segments
+}
 
 /**
  * The times inside a graph window where the effective profile can change.

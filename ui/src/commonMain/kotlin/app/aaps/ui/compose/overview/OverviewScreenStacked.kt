@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +30,7 @@ import app.aaps.core.ui.compose.LocalConfig
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.ui.compose.main.TempTargetChipState
+import app.aaps.ui.compose.main.VersionOverlay
 import app.aaps.ui.compose.manageSheet.ManageViewModel
 import app.aaps.ui.compose.overview.aapsClient.AapsClientStatusCard
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
@@ -55,6 +57,7 @@ fun OverviewScreenStacked(
     runningModeSceneManaged: Boolean = false,
     tbrState: TbrState,
     tbrText: String = "",
+    tbrProgress: Float = 0f,
     smbEnabled: Boolean,
     isSimpleMode: Boolean,
     graphViewModel: GraphViewModel,
@@ -78,6 +81,13 @@ fun OverviewScreenStacked(
     eatReminderBanner: @Composable () -> Unit = {},
     /** Height of the bars drawn over the content in preview mode (a short window, e.g. split screen); added to the end space. */
     overlaidBarsHeight: Dp = 0.dp,
+    /** Progress of the IOB / graph calculation, 100 when done. Shown as a thin ring inside the BG ring. */
+    calcProgress: Int = 100,
+    /**
+     * Opens the menu while the top bar is hidden: then the menu button sits in the empty top left corner
+     * of the BG circle, where it is in the full bar too. Null while the full bar shows.
+     */
+    onCompactMenuClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val config = LocalConfig.current
@@ -193,15 +203,60 @@ fun OverviewScreenStacked(
                 config.AAPSCLIENT2 -> AapsTheme.generalColors.flavorClient2Tint
                 else               -> AapsTheme.generalColors.flavorClient1Tint
             }
-            AapsClientStatusCard(
-                statusData = nsClientStatus,
-                flavorTint = flavorTint
-            )
-        }
 
-        GraphsSection(
-            graphViewModel = graphViewModel, isSimpleMode = isSimpleMode, iobText = iobUiState.text, cobText = cobUiState.text,
-            overlaidBarsHeight = overlaidBarsHeight
-        )
+            OverviewStatusSection(
+                sensorStatus = statusState.sensorStatus,
+                insulinStatus = statusState.insulinStatus,
+                cannulaStatus = statusState.cannulaStatus,
+                batteryStatus = statusState.batteryStatus,
+                showFill = statusState.showFill,
+                showPumpBatteryChange = statusState.showPumpBatteryChange,
+                commandsAllowed = commandsAllowed,
+                onNavigate = onNavigate,
+                statusLightsDef = statusLightsDef,
+                expanded = statusExpanded,
+                onExpandedChange = { statusExpanded = it }
+            )
+
+            if (pinned) {
+                // Only the graphs scroll
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(scrollState)
+                ) {
+                    graphs()
+                }
+            } else {
+                graphs()
+            }
+        }
     }
 }
+
+/**
+ * Least height of the whole overview area, also under the top and bottom bars, for BG, the chips and the
+ * status lights to stay at the top while only the graphs scroll. Phones in portrait have it. Landscape
+ * that is too narrow for two columns and split screen do not: there the pinned part left the graphs
+ * almost no room, so the whole overview scrolls.
+ */
+private val PINNED_LAYOUT_MIN_HEIGHT = 600.dp
+
+/**
+ * The menu button on the left of the version line. It takes no space in the line, so the line does not
+ * grow: its touch area reaches down over the empty top left corner of the round BG circle. The icon is
+ * moved up so its three lines span the height of the version line.
+ */
+private val ZeroSizeInLine = Modifier.layout { measurable, _ ->
+    val placeable = measurable.measure(Constraints())
+    layout(0, 0) { placeable.place(0, 0) }
+}
+
+/** Least height of the version line while the menu button is on it, also in a build that shows no version. */
+private val VERSION_LINE_MIN_HEIGHT = 12.dp
+
+/**
+ * The icon's lines start 6 dp below the top of its box. Lifted by 2 dp they sit about level with the
+ * version text; lifted more, the top line went under the status bar.
+ */
+private val COMPACT_MENU_ICON_LIFT = 2.dp

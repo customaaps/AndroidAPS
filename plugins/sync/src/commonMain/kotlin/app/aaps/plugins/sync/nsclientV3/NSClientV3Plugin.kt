@@ -55,6 +55,7 @@ import app.aaps.core.ui.compose.icons.IcPluginNsClient
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.sync.SyncStrings
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.AuthorizedClientsRepository
+import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlKeyMigration
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlReceiver
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlRoundTrip
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.OrphanDetector
@@ -125,8 +126,15 @@ import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import dev.zacsweers.metro.IntKey as MetroIntKey
 
+/**
+ * The Nightscout address as the setting holds it, without spaces. An address never holds a space, but a phone keyboard
+ * easily adds one, often at the end. Ktor throws on a host with a space in it, and that crashed the app (Crashlytics,
+ * 2026-11).
+ */
+internal fun nsClientUrlWithoutSpaces(url: String): String = url.filterNot { it.isWhitespace() }
+
 /** The Nightscout address as the setting holds it, in the form `NSAndroidClientImpl` takes: no scheme, no last slash. */
-internal fun nsClientBaseUrl(url: String): String = url.lowercase().replace("https://", "").replace(Regex("/$"), "")
+internal fun nsClientBaseUrl(url: String): String = nsClientUrlWithoutSpaces(url).lowercase().replace("https://", "").replace(Regex("/$"), "")
 
 // The new atomics are still experimental; pendingLoop/pendingUpload use load/store/compareAndSet.
 @OptIn(ExperimentalAtomicApi::class)
@@ -161,6 +169,7 @@ class NSClientV3Plugin(
     private val nsConnection: NsConnection,
     private val nsLoadExecutor: NsLoadExecutor,
     notificationManager: NotificationManager,
+    private val clientControlKeyMigration: ClientControlKeyMigration,
 ) : NsClient, Sync, PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.SYNC)
@@ -282,6 +291,13 @@ class NSClientV3Plugin(
     internal var firstLoadContinueTimestamp = LastModified(LastModified.Collections()) // timestamp of last fetched data for every collection during initial load
     internal var initialLoadFinished = false
 
+    /**
+     * AAPSCLIENT: the newest srvModified of the device statuses loaded so far, see LoadDeviceStatusRunner. Not
+     * stored: after a start the client loads the last 48 hours again, so a database that lost its loop
+     * results gets them back.
+     */
+    internal var lastLoadedDeviceStatusSrvModified = 0L
+
 
     /**
      * Set to true if full sync is requested from fragment.
@@ -315,6 +331,11 @@ class NSClientV3Plugin(
         if (!config.AAPSCLIENT) scope.launch {
             runCatching { storeClientControlSwitchForPairedClients() }
                 .onFailure { aapsLogger.error(LTag.NSCLIENT, "Storing the client-control switch failed: ${it.message}", it) }
+        }
+        // The client-control secrets move to the new key (#5674). Like the line above, it must never stop the start.
+        scope.launch {
+            runCatching { clientControlKeyMigration.run() }
+                .onFailure { aapsLogger.error(LTag.NSCLIENT, "ClientControl: moving the secrets to the new key failed: ${it.message}", it) }
         }
         // Client: probe the master the moment the WS (re)connects — the pong clears the offline banner
         // fast, and the bundled config re-fetch picks up anything missed while disconnected.
@@ -783,6 +804,7 @@ class NSClientV3Plugin(
     override suspend fun resetToFullSync() {
         firstLoadContinueTimestamp = LastModified(LastModified.Collections())
         lastLoadedSrvModified = LastModified(LastModified.Collections())
+        lastLoadedDeviceStatusSrvModified = 0L
         initialLoadFinished = false
         storeLastLoadedSrvModified()
         dataSyncSelectorV3.resetToNextFullSync()

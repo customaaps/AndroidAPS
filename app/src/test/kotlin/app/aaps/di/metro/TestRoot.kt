@@ -2,9 +2,10 @@ package app.aaps.di.metro
 
 import android.content.Context
 import app.aaps.core.interfaces.di.MetroMemberInjector
-import app.aaps.core.objects.di.CoreObjectsGraph
+import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.database.di.DatabaseConfig
 import app.aaps.di.ExternalOptionsOverride
+import app.aaps.settingsstore.AndroidStorage
 import dev.zacsweers.metro.createGraphFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,9 @@ import org.mockito.kotlin.mock
  * and source graph tests live in this module rather than beside their graphs.
  */
 fun testRoot(): AppRootGraph {
+    // The app's store needs the Keystore and real files. A map stands in for them, not a mock: the store
+    // lives for the whole test run, and Mockito clears its mocks after each test. See MapKeyValueStore.
+    AndroidStorage.useForTests(MapKeyValueStore())
     // A real scope, because a mocked one is not merely inert here. Plugins that Metro builds now touch it
     // while being constructed - `appScope.coroutineContext[Job]` - and a mock returns a mock Element,
     // which fails as `ClassCastException ... cannot be cast to Job` from inside the graph. Unconfined so
@@ -30,10 +34,10 @@ fun testRoot(): AppRootGraph {
         scope,
         mock<Context>(defaultAnswer = Answers.RETURNS_MOCKS),
         // Nothing in a plain-JVM graph test injects members or opens the database, and no test wants a
-        // forced external option - these are the inert values for all three.
+        // forced external option or an emulated pump - these are the inert values for all four.
         mock<MetroMemberInjector>(defaultAnswer = Answers.RETURNS_MOCKS),
         DatabaseConfig.IN_MEMORY,
         ExternalOptionsOverride.NONE,
-        CoreObjectsGraph
+        PumpEmulators()
     )
 }

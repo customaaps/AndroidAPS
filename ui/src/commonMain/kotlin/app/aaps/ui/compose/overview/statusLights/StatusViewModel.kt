@@ -22,7 +22,6 @@ import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.IntPreferenceKey
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.ui.UiStrings
 import app.aaps.core.ui.compose.StatusLevel
@@ -187,7 +186,6 @@ class StatusViewModel(
         return StatusItem(
             label = rh.gs(CoreUiStrings.sensor_label),
             age = event?.let { formatAge(it.timestamp) } ?: "-",
-            ageShort = event?.let { formatAgeShort(it.timestamp) } ?: "-",
             ageStatus = event?.let { getAgeStatus(it.timestamp, IntKey.OverviewSageWarning, IntKey.OverviewSageCritical) } ?: StatusLevel.UNSPECIFIED,
             agePercent = event?.let { getAgePercent(it.timestamp, IntKey.OverviewSageCritical) } ?: 0f,
             level = level,
@@ -210,11 +208,20 @@ class StatusViewModel(
             // Concentration comes from the running profile, which owns the authoritative iCfg. With no
             // profile there is no IU conversion to make, so the reservoir reads as unavailable — 0.0
             // takes the existing "-" / UNSPECIFIED branch below rather than showing a mis-scaled figure.
-            profileFunction.getProfile()?.let { activePlugin.activePump.reservoirLevel.value.iU(it.insulinConcentration()) } ?: 0.0
+            // The same when the pump has not told it yet.
+            profileFunction.getProfile()?.let { activePlugin.activePump.reservoirLevel.value?.iU(it.insulinConcentration()) } ?: 0.0
+        }
+        // A patch pump measures its reservoir only up to maxReading, so above it the value is shown as "50+".
+        // AAPSClient cannot know the master's pump: there the master sends its limit as the reservoir, with a
+        // display override that marks it (PumpStatusProviderImpl).
+        val aboveMeasuringRange: Double? = when {
+            config.AAPSCLIENT                           -> reservoirLevel.takeIf { processedDeviceStatusData.pumpData?.reservoirDisplayOverride?.isNotEmpty() == true }
+            isPatchPump && reservoirLevel >= maxReading -> maxReading
+            else                                        -> null
         }
         val level: String? = if (reservoirLevel > 0) {
-            if (!config.AAPSCLIENT && isPatchPump && reservoirLevel >= maxReading) {
-                rh.gs(CoreUiStrings.value_with_unit, decimalFormatter.to0Decimal(maxReading) + "+", rh.gs(CoreUiStrings.insulin_unit_shortname))
+            if (aboveMeasuringRange != null) {
+                rh.gs(CoreUiStrings.value_with_unit, decimalFormatter.to0Decimal(aboveMeasuringRange) + "+", rh.gs(CoreUiStrings.insulin_unit_shortname))
             } else {
                 rh.gs(CoreUiStrings.value_with_unit, decimalFormatter.to0Decimal(reservoirLevel), rh.gs(CoreUiStrings.insulin_unit_shortname))
             }
@@ -223,7 +230,6 @@ class StatusViewModel(
         return StatusItem(
             label = rh.gs(CoreUiStrings.insulin_label),
             age = event?.let { formatAge(it.timestamp) } ?: "-",
-            ageShort = event?.let { formatAgeShort(it.timestamp) } ?: "-",
             ageStatus = event?.let { getAgeStatus(it.timestamp, IntKey.OverviewIageWarning, IntKey.OverviewIageCritical) } ?: StatusLevel.UNSPECIFIED,
             agePercent = event?.let { getAgePercent(it.timestamp, IntKey.OverviewIageCritical) } ?: 0f,
             level = level,
@@ -248,7 +254,6 @@ class StatusViewModel(
         return StatusItem(
             label = label,
             age = event?.let { formatAge(it.timestamp) } ?: "-",
-            ageShort = event?.let { formatAgeShort(it.timestamp) } ?: "-",
             ageStatus = event?.let { getAgeStatus(it.timestamp, IntKey.OverviewCageWarning, IntKey.OverviewCageCritical) } ?: StatusLevel.UNSPECIFIED,
             agePercent = event?.let { getAgePercent(it.timestamp, IntKey.OverviewCageCritical) } ?: 0f,
             level = if (usage > 0) rh.gs(CoreUiStrings.value_with_unit, decimalFormatter.to0Decimal(usage), rh.gs(CoreUiStrings.insulin_unit_shortname)) else null,
@@ -286,7 +291,6 @@ class StatusViewModel(
         return StatusItem(
             label = rh.gs(CoreUiStrings.pb_label),
             age = event?.let { formatAge(it.timestamp) } ?: "-",
-            ageShort = event?.let { formatAgeShort(it.timestamp) } ?: "-",
             ageStatus = event?.let { getAgeStatus(it.timestamp, IntKey.OverviewBageWarning, IntKey.OverviewBageCritical) } ?: StatusLevel.UNSPECIFIED,
             agePercent = event?.let { getAgePercent(it.timestamp, IntKey.OverviewBageCritical) } ?: 0f,
             level = if (showLevel) rh.gs(CoreUiStrings.units_format_percent, batteryLevelValue.toInt()) else null,
@@ -299,19 +303,13 @@ class StatusViewModel(
         )
     }
 
-    // Both forms are built, and the screen shows the long one where it fits (see `LongOrShort`).
+    // Always the short form, on every screen size: a status row is read at a glance, and the long
+    // words ("3 days 4 hours") pushed the row's own name out of its place on a narrow screen.
+    // The days part is left out while there is none, so a fresh sensor reads "4h" and not "0d4h".
     private fun formatAge(timestamp: Long): String {
         val diff = dateUtil.computeDiff(timestamp, dateUtil.now())
-        return rh.gs(
-            CoreUiStrings.value_with_unit,
-            rh.gs(CoreUiStrings.value_with_unit, diff.days.toString(), rh.gs(InterfacesStrings.days)),
-            rh.gs(CoreUiStrings.value_with_unit, diff.hours.toString(), rh.gs(InterfacesStrings.hours))
-        )
-    }
-
-    private fun formatAgeShort(timestamp: Long): String {
-        val diff = dateUtil.computeDiff(timestamp, dateUtil.now())
-        return rh.gs(UiStrings.status_age_short, diff.days, diff.hours)
+        return if (diff.days == 0L) rh.gs(UiStrings.status_age_short_hours, diff.hours)
+        else rh.gs(UiStrings.status_age_short, diff.days, diff.hours)
     }
 
     private fun getAgeStatus(timestamp: Long, warnKey: IntPreferenceKey, urgentKey: IntPreferenceKey): StatusLevel {

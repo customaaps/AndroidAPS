@@ -65,6 +65,7 @@ import app.aaps.core.interfaces.overview.graph.SecondaryGraph
 import app.aaps.core.interfaces.overview.graph.SeriesType
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.LeftToRight
 import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.LocalDecimalFormatter
 import app.aaps.core.ui.compose.LocalProfileUtil
@@ -102,11 +103,10 @@ import kotlin.math.abs
  * Scroll/Zoom states are pre-allocated (up to [GraphConfig.MAX_SECONDARY_GRAPHS])
  * to avoid dynamic composable state issues with Vico's remember-based states.
  */
-/** Fixed graph layout used in simple mode: BG (no overlays), IOB+BAS (no overlays), COB */
+/** Fixed graph layout used in simple mode: BG (no overlays), IOB, COB */
 private val SIMPLE_MODE_CONFIG = GraphConfig(
     bgOverlays = emptyList(),
-    iobOverlays = emptyList(),
-    secondaryGraphs = listOf(SecondaryGraph(listOf(SeriesType.COB)))
+    secondaryGraphs = listOf(SecondaryGraph(listOf(SeriesType.IOB)), SecondaryGraph(listOf(SeriesType.COB)))
 )
 
 /**
@@ -144,10 +144,10 @@ private val GRAPH_EDIT_BUTTON_SIZE = 28.dp
 private val GRAPH_NAME_BOTTOM_PADDING = 8.dp
 
 /**
- * How far the IOB graph is pulled up towards BG. The BG graph is drawn 16 dp higher than its place (over the
- * treatment belt), so the same 16 dp puts the IOB graph right below it, without an empty band in between.
+ * How far the first graph below BG is pulled up towards it. The BG graph is drawn 16 dp higher than its place
+ * (over the treatment belt), so the same 16 dp puts that graph right below it, without an empty band in between.
  */
-private val IOB_GRAPH_PULL_UP = 16.dp
+private val FIRST_GRAPH_PULL_UP = 16.dp
 
 /**
  * How much each further graph overlaps the one above it. Vico keeps half a label height free above and below
@@ -235,7 +235,7 @@ fun GraphsSection(
 ) {
     val dateUtil = LocalDateUtil.current
     val savedGraphConfig by graphViewModel.graphConfigFlow.collectAsStateWithLifecycle()
-    // In simple mode: fixed layout (BG, IOB+BAS, COB — no overlays, no editing)
+    // In simple mode: fixed layout (BG, IOB, COB — no overlays, no editing)
     val graphConfig = if (isSimpleMode) SIMPLE_MODE_CONFIG else savedGraphConfig
 
     // Zoom.x(...) allocates a fresh (non-equal, unmemoized) lambda instance on every call.
@@ -255,6 +255,7 @@ fun GraphsSection(
     // the whole window in that mode. Both pick one of the zoom objects above rather than allocating
     // a new one - see the note above on why a fresh Zoom instance tears the state down.
     val startZoom = if (fitWholeWindow) bgMinZoom else defaultZoom
+    val startWindowMinutes = if (fitWholeWindow) Constants.GRAPH_TIME_RANGE_HOURS * 60.0 else DEFAULT_GRAPH_ZOOM_MINUTES
 
     // BG graph - primary interactive.
     // Wrapped in key(bgViewportResetTrigger) so bumping the trigger tears down and recreates both
@@ -292,16 +293,20 @@ fun GraphsSection(
 
     // Pre-allocate secondary graph scroll/zoom states (up to MAX_SECONDARY_GRAPHS)
     // These are always created to keep Compose's remember slots stable
+    // The same zoom bounds as the BG graph. Without them Vico clamps each of these to its default
+    // minimum, "the whole axis fills the width". With little history the axis is shorter than the
+    // six-hour window: BG draws it in the left part of its graph, these would stretch it over the
+    // full width, and their now line then sits to the right of the BG one. Same bounds, same value.
     val sec0scroll = rememberVicoScrollState(scrollEnabled = false, initialScroll = Scroll.Absolute.End)
-    val sec0zoom = rememberVicoZoomState(zoomEnabled = false, initialZoom = startZoom)
+    val sec0zoom = rememberVicoZoomState(zoomEnabled = false, initialZoom = startZoom, minZoom = bgMinZoom, maxZoom = bgMaxZoom)
     val sec1scroll = rememberVicoScrollState(scrollEnabled = false, initialScroll = Scroll.Absolute.End)
-    val sec1zoom = rememberVicoZoomState(zoomEnabled = false, initialZoom = startZoom)
+    val sec1zoom = rememberVicoZoomState(zoomEnabled = false, initialZoom = startZoom, minZoom = bgMinZoom, maxZoom = bgMaxZoom)
     val sec2scroll = rememberVicoScrollState(scrollEnabled = false, initialScroll = Scroll.Absolute.End)
-    val sec2zoom = rememberVicoZoomState(zoomEnabled = false, initialZoom = startZoom)
+    val sec2zoom = rememberVicoZoomState(zoomEnabled = false, initialZoom = startZoom, minZoom = bgMinZoom, maxZoom = bgMaxZoom)
     val sec3scroll = rememberVicoScrollState(scrollEnabled = false, initialScroll = Scroll.Absolute.End)
-    val sec3zoom = rememberVicoZoomState(zoomEnabled = false, initialZoom = startZoom)
+    val sec3zoom = rememberVicoZoomState(zoomEnabled = false, initialZoom = startZoom, minZoom = bgMinZoom, maxZoom = bgMaxZoom)
     val sec4scroll = rememberVicoScrollState(scrollEnabled = false, initialScroll = Scroll.Absolute.End)
-    val sec4zoom = rememberVicoZoomState(zoomEnabled = false, initialZoom = startZoom)
+    val sec4zoom = rememberVicoZoomState(zoomEnabled = false, initialZoom = startZoom, minZoom = bgMinZoom, maxZoom = bgMaxZoom)
 
     // Collect nowTimestamp ONCE so all graphs use the same value (avoids separate recompositions every 30s)
     val nowTimestamp by graphViewModel.nowTimestamp.collectAsStateWithLifecycle()
@@ -313,26 +318,26 @@ fun GraphsSection(
     // maps to different time when x-axis ranges differ).
     val derivedTimeRange by graphViewModel.derivedTimeRange.collectAsStateWithLifecycle()
 
-    // BG's own visible window, sourced from the fixed IOB graph's already-computed visible range
-    // (its scroll/zoom are synced to BG's, see the sync LaunchedEffect below) — not from a
-    // decoration on BG's own chart, since that was tried and found to break BG's pinch-zoom
-    // gesture handling (BG is the only graph with live scrollEnabled/zoomEnabled = true).
-    var iobVisibleRange by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    // BG's own visible window, sourced from the treatment belt's already-computed visible range
+    // (its scroll/zoom are synced to BG's, see the sync LaunchedEffect below, and it is always
+    // shown) — not from a decoration on BG's own chart, since that was tried and found to break
+    // BG's pinch-zoom gesture handling (BG is the only graph with live scrollEnabled/zoomEnabled = true).
+    var beltVisibleRange by remember { mutableStateOf<Pair<Double, Double>?>(null) }
 
     // Settle further before feeding into BG specifically: unlike the secondary graphs (which are
     // non-interactive and unaffected by frequent updates), BG has live pinch-zoom. Updating its
     // axis range on every ~80ms tick during an active gesture kept changing the Y-axis label
     // width/layerDimensions mid-gesture and broke pinch-zoom. Only update once the window has
     // been stable for a bit, i.e. after the gesture ends.
-    var iobVisibleRangeSettled by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var beltVisibleRangeSettled by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     LaunchedEffect(Unit) {
-        snapshotFlow { iobVisibleRange }
+        snapshotFlow { beltVisibleRange }
             .debounce(400)
-            .collect { iobVisibleRangeSettled = it }
+            .collect { beltVisibleRangeSettled = it }
     }
 
     val bgVisibleTimeRange = derivedTimeRange?.first?.let { minTs ->
-        iobVisibleRangeSettled?.let { (minXv, maxXv) ->
+        beltVisibleRangeSettled?.let { (minXv, maxXv) ->
             (minTs + (minXv * 60_000).toLong()) to (minTs + (maxXv * 60_000).toLong())
         }
     }
@@ -342,14 +347,7 @@ fun GraphsSection(
         scrollEnabled = false,
         initialScroll = Scroll.Absolute.End
     )
-    val beltZoomState = rememberVicoZoomState(
-        zoomEnabled = false,
-        initialZoom = startZoom
-    )
-
-    // Fixed IOB graph - non-interactive, synced from BG
-    val iobScrollState = rememberVicoScrollState(scrollEnabled = false, initialScroll = Scroll.Absolute.End)
-    val iobZoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = startZoom)
+    val beltZoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = startZoom, minZoom = bgMinZoom, maxZoom = bgMaxZoom)
 
     // Active graph count — rememberUpdatedState so coroutines always read the latest value
     // without writing to state during composition. Unattached states are no-ops for
@@ -366,7 +364,7 @@ fun GraphsSection(
         arrayOf(sec0zoom, sec1zoom, sec2zoom, sec3zoom, sec4zoom)
     }
 
-    // Keep the belt, the IOB graph and the active graphs below BG on the scroll and zoom of BG.
+    // Keep the belt and the active graphs below BG on the scroll and zoom of BG.
     // Keys include ALL state objects, so new state objects (a reset of BG) restart this.
     // One effect does all of it, so our zoom() and scroll() calls never run at the same time. Vico's
     // zoom() holds a lock while it waits, and a second zoom() on the same graph cancels the first one
@@ -374,7 +372,6 @@ fun GraphsSection(
     // of them for good, and the graphs below stayed shifted sideways until BG was scrolled again.
     LaunchedEffect(
         bgScrollState, bgZoomState, beltScrollState, beltZoomState,
-        iobScrollState, iobZoomState,
         sec0scroll, sec0zoom, sec1scroll, sec1zoom,
         sec2scroll, sec2zoom, sec3scroll, sec3zoom,
         sec4scroll, sec4zoom
@@ -395,9 +392,9 @@ fun GraphsSection(
             // and during a pinch the graphs drifted sideways (up to an hour near the edge).
             // A zoom that is off only by rounding is left alone: zooming it would make Vico scroll it
             // a tiny bit, which would bring us here again.
-            for (state in listOf(beltZoomState, iobZoomState) + secZoomStates.take(count))
+            for (state in listOf(beltZoomState) + secZoomStates.take(count))
                 if (abs(state.value - zoom) > zoom * ZOOM_SYNC_TOLERANCE) state.zoom(Zoom.fixed(zoom))
-            for (state in listOf(beltScrollState, iobScrollState) + secScrollStates.take(count))
+            for (state in listOf(beltScrollState) + secScrollStates.take(count))
                 if (abs(state.value - scroll) > SCROLL_SYNC_TOLERANCE_PX) state.scroll(Scroll.Absolute.pixels(scroll))
         }
 
@@ -408,11 +405,10 @@ fun GraphsSection(
         // gets smaller. The limit is watched too: when it grows back, the scroll stays where it was
         // cut, and nothing else changes that would bring us here.
         val belowChanged = snapshotFlow {
-            // Only read states that are attached to a chart (belt + IOB fixed + active secondary)
+            // Only read states that are attached to a chart (belt + active secondary)
             val count = activeCount
             buildList {
                 add(Triple(beltScrollState.value, beltScrollState.maxValue, beltZoomState.value))
-                add(Triple(iobScrollState.value, iobScrollState.maxValue, iobZoomState.value))
                 for (i in 0 until count) add(Triple(secScrollStates[i].value, secScrollStates[i].maxValue, secZoomStates[i].value))
             }
         }.debounce(100).map { }
@@ -453,7 +449,9 @@ fun GraphsSection(
         if (bgViewportResetTrigger == nudgedResetTrigger) return@LaunchedEffect
         val showPredictions = SeriesType.PREDICTIONS in graphConfig.bgOverlays
         val timeRange = derivedTimeRange
-        if (showPredictions && predictions.isNotEmpty() && timeRange != null) {
+        // A whole axis that fits in the start window (a short history) has nothing to scroll. maxValue then
+        // stays 0, and the wait below never ended: the scroll came later on its own, during a pinch (#5418).
+        if (showPredictions && predictions.isNotEmpty() && timeRange != null && axisLongerThan(timeRange, startWindowMinutes)) {
             // Vico drops a scroll on a state the chart has not measured yet, with no error. That is
             // the case on return from another screen with a new reading waiting: the model producer
             // is new, the chart shows its placeholder until the first model is built, and the reading
@@ -480,17 +478,20 @@ fun GraphsSection(
             .closesInspectPillOnTouch(inspect)
     ) {
         // Treatment Belt Graph - running mode background + therapy events. A hold or a tap shows the pill.
-        TreatmentBeltGraphCompose(
-            viewModel = graphViewModel,
-            inspect = inspect,
-            scrollState = beltScrollState,
-            zoomState = beltZoomState,
-            derivedTimeRange = derivedTimeRange,
-            nowTimestamp = nowTimestamp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphInspectTouch(inspect)
-        )
+        LeftToRight {
+            TreatmentBeltGraphCompose(
+                viewModel = graphViewModel,
+                inspect = inspect,
+                scrollState = beltScrollState,
+                zoomState = beltZoomState,
+                derivedTimeRange = derivedTimeRange,
+                nowTimestamp = nowTimestamp,
+                onVisibleRangeChanged = { beltVisibleRange = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphInspectTouch(inspect)
+            )
+        }
         // BG Graph - primary interactive graph
         var editingBgOverlays by remember { mutableStateOf(false) }
 
@@ -560,57 +561,59 @@ fun GraphsSection(
             if (predictionSentences.isEmpty()) null
             else stringResource(UiStrings.a11y_predictions, predictionSentences.joinToString(" "))
 
-        Box(
-            modifier = Modifier
-                .offset(y = (-16).dp)
-                .graphInspectTouch(inspect)
-        ) {
-            BgGraphCompose(
-                viewModel = graphViewModel,
-                bgOverlays = graphConfig.bgOverlays,
-                scrollState = bgScrollState,
-                zoomState = bgZoomState,
-                derivedTimeRange = derivedTimeRange,
-                nowTimestamp = nowTimestamp,
-                visibleTimeRange = bgVisibleTimeRange,
-                inspect = inspect,
+        LeftToRight {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(graphConfig.bgHeight.dp)
-                    .onScrollOrZoomGesture(graphViewModel::onGraphInteraction)
-                    .then(
-                        // Merging, not a bare semantics block: a described node is reached by linear
-                        // screen-reader navigation only when it is a leaf or a merging parent. This one
-                        // has a child (the chart's own node, which carries no text), so unmerged it was
-                        // skipped in both directions and could be reached only as the first step from
-                        // the glucose circle or at the wrap point after the last tab - measured with
-                        // TalkBack on a phone. Merging absorbs that empty child, so the words do not
-                        // change and no action comes with it; the edit button is a clickable sibling and
-                        // stays its own stop.
-                        if (graphDescription != null) Modifier.semantics(mergeDescendants = true) { contentDescription = graphDescription }
-                        else Modifier
-                    )
-            )
-            if (!isSimpleMode) {
-                GraphEditButton(
-                    onClick = { editingBgOverlays = true },
-                    graphName = stringResource(CoreUiStrings.glucose),
+                    .offset(y = (-16).dp)
+                    .graphInspectTouch(inspect)
+            ) {
+                BgGraphCompose(
+                    viewModel = graphViewModel,
+                    bgOverlays = graphConfig.bgOverlays,
+                    scrollState = bgScrollState,
+                    zoomState = bgZoomState,
+                    derivedTimeRange = derivedTimeRange,
+                    nowTimestamp = nowTimestamp,
+                    visibleTimeRange = bgVisibleTimeRange,
+                    inspect = inspect,
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 4.dp, top = 2.dp)
+                        .fillMaxWidth()
+                        .height(graphConfig.bgHeight.dp)
+                        .onScrollOrZoomGesture(graphViewModel::onGraphInteraction)
+                        .then(
+                            // Merging, not a bare semantics block: a described node is reached by linear
+                            // screen-reader navigation only when it is a leaf or a merging parent. This one
+                            // has a child (the chart's own node, which carries no text), so unmerged it was
+                            // skipped in both directions and could be reached only as the first step from
+                            // the glucose circle or at the wrap point after the last tab - measured with
+                            // TalkBack on a phone. Merging absorbs that empty child, so the words do not
+                            // change and no action comes with it; the edit button is a clickable sibling and
+                            // stays its own stop.
+                            if (graphDescription != null) Modifier.semantics(mergeDescendants = true) { contentDescription = graphDescription }
+                            else Modifier
+                        )
+                )
+                if (!isSimpleMode) {
+                    GraphEditButton(
+                        onClick = { editingBgOverlays = true },
+                        graphName = stringResource(CoreUiStrings.glucose),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(end = 4.dp, top = 2.dp)
+                    )
+                }
+                // Own composable, so a finger move does not recompose this section
+                GraphInspectOverlay(
+                    inspect = inspect,
+                    graphViewModel = graphViewModel,
+                    bgReadings = bgReadings,
+                    minTimestamp = derivedTimeRange?.first,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .offset(y = INSPECT_PILL_OFFSET)
+                        .padding(top = 2.dp, start = 36.dp, end = 36.dp)
                 )
             }
-            // Own composable, so a finger move does not recompose this section
-            GraphInspectOverlay(
-                inspect = inspect,
-                graphViewModel = graphViewModel,
-                bgReadings = bgReadings,
-                minTimestamp = derivedTimeRange?.first,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = INSPECT_PILL_OFFSET)
-                    .padding(top = 2.dp, start = 36.dp, end = 36.dp)
-            )
         }
         // A node of its own rather than more text on the graph above, so a listener reaches the
         // readings first and swipes once to decide whether she wants the forecast, instead of having
@@ -641,56 +644,7 @@ fun GraphsSection(
                 onDismiss = { editingBgOverlays = false }
             )
         }
-        // Fixed IOB graph (Graph 1) with optional Activity overlay
-        var editingIobOverlays by remember { mutableStateOf(false) }
-        Box(
-            modifier = Modifier
-                .pullUp(IOB_GRAPH_PULL_UP)
-                .graphInspectTouch(inspect)
-                .scrollsBgGraph(bgScrollForwarder, inspect, graphViewModel::onGraphInteraction)
-        ) {
-            SecondaryGraphCompose(
-                viewModel = graphViewModel,
-                seriesTypes = listOf(SeriesType.IOB),
-                scrollState = iobScrollState,
-                zoomState = iobZoomState,
-                derivedTimeRange = derivedTimeRange,
-                nowTimestamp = nowTimestamp,
-                activityOverlay = SeriesType.ACTIVITY in graphConfig.iobOverlays,
-                onVisibleRangeChanged = { iobVisibleRange = it },
-                inspect = inspect,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(graphConfig.iobHeight.dp - REMOVED_TIME_LABELS_HEIGHT)
-            )
-            GraphNameRow(
-                name = stringResource(InterfacesStrings.values_with_slash, stringResource(CoreUiStrings.iob), stringResource(CoreUiStrings.basal_shortname)),
-                editName = stringResource(CoreUiStrings.iob),
-                onEdit = if (isSimpleMode) null else ({ editingIobOverlays = true }),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 4.dp, bottom = GRAPH_NAME_BOTTOM_PADDING)
-            )
-        }
-        if (editingIobOverlays) {
-            GraphSeriesBottomSheet(
-                title = stringResource(InterfacesStrings.values_with_slash, stringResource(CoreUiStrings.iob), stringResource(CoreUiStrings.basal_shortname)),
-                selectedSeries = graphConfig.iobOverlays,
-                availableSeries = listOf(SeriesType.ACTIVITY),
-                height = graphConfig.iobHeight,
-                onHeightChange = { h ->
-                    graphViewModel.updateGraphConfig(graphConfig.copy(iobHeight = h))
-                },
-                onToggle = { type ->
-                    val current = graphConfig.iobOverlays.toMutableList()
-                    if (type in current) current.remove(type) else current.add(type)
-                    graphViewModel.updateGraphConfig(graphConfig.copy(iobOverlays = current))
-                },
-                onDismiss = { editingIobOverlays = false }
-            )
-        }
-
-        // Secondary graphs — config-driven (labels start at "Graph 2")
+        // Graphs below BG — config-driven
         var editingGraphIndex by remember { mutableIntStateOf(-1) }
         for (i in 0 until activeCount) {
             val secondary = graphConfig.secondaryGraphs[i]
@@ -740,7 +694,8 @@ fun GraphsSection(
             val index = editingGraphIndex
             val editing = graphConfig.secondaryGraphs[index]
             GraphSeriesBottomSheet(
-                title = stringResource(CoreUiStrings.graph_number, index + 2),
+                // Counted from the first graph below BG: there is no fixed IOB graph any more
+                title = stringResource(CoreUiStrings.graph_number, index + 1),
                 selectedSeries = editing.series,
                 availableSeries = CONFIGURABLE_SERIES,
                 height = editing.height,
@@ -957,7 +912,6 @@ private fun seriesNameId(type: SeriesType): TextRef = when (type) {
 @Composable
 private fun GraphNameRow(
     name: String,
-    editName: String,
     onEdit: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -970,7 +924,7 @@ private fun GraphNameRow(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
         )
-        if (onEdit != null) GraphEditButton(onClick = onEdit, graphName = editName)
+        if (onEdit != null) GraphEditButton(onClick = onEdit, graphName = name)
     }
 }
 

@@ -52,6 +52,7 @@ fun OverviewChipsColumn(
     tempTargetSceneManaged: Boolean = false,
     tbrState: TbrState,
     tbrText: String = "",
+    tbrProgress: Float = 0f,
     iobUiState: IobUiState,
     cobUiState: CobUiState,
     sensitivityUiState: SensitivityUiState,
@@ -106,6 +107,7 @@ fun OverviewChipsColumn(
             tempTargetSceneManaged = tempTargetSceneManaged,
             tbrState = tbrState,
             tbrText = tbrText,
+            tbrProgress = tbrProgress,
             onNavigate = onNavigate,
             onTbrChipClick = onTbrChipClick,
             commandsAllowed = commandsAllowed

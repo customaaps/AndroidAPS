@@ -5,7 +5,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 object Versions {
 
     // On change edit aaps-ci.yml
-    const val appVersion = "4.0.0"
+    const val appVersion = "4.0.1"
     // Human-facing fork identity, matching the Boost source branch. Technical
     // appVersion remains independent for version checks and development gates.
     const val buildLabel = "Vladimir"
@@ -13,6 +13,9 @@ object Versions {
     const val versionCode = 1500
 
     const val compileSdk = 37
+    // Compose 1.13 needs 37.1 or later. Set through `compileSdk { release(..) { minorApiLevel } }`,
+    // the one form both the plain Android and the multiplatform library DSL have.
+    const val compileSdkMinor = 1
     const val minSdk = 31
     const val targetSdk = 35
     const val wearMinSdk = 30

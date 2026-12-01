@@ -180,6 +180,25 @@ internal class RunningConfigurationImplTest {
     }
 
     /**
+     * The skipped follow-up is said on the banner and nowhere else, so a client that does not carry the
+     * reason over would show an ended scene with no word about the scene that never started.
+     */
+    @Test
+    fun theReasonAFollowUpDidNotStartTravelsToTheClient() {
+        whenever(activeSceneSync.activeSceneSnapshot()).thenReturn(
+            ActiveSceneSnapshot(sceneId = "scene-1", activatedAt = 1_000L, durationMs = 60_000L, chainSkipReason = "the next scene is disabled")
+        )
+
+        val wire = sut.hotConfiguration()["activeScene"]?.jsonObject
+        assertEquals(JsonPrimitive("the next scene is disabled"), wire?.get("chainSkipReason"))
+
+        sut.applyHot(NSRunningConfiguration(activeScene = NSActiveScene(sceneId = "scene-1", activatedAt = 1_000L, durationMs = 60_000L, chainSkipReason = "the next scene is disabled")))
+        verify(activeSceneSync).applyActiveScene(
+            eq(ActiveSceneSnapshot(sceneId = "scene-1", activatedAt = 1_000L, durationMs = 60_000L, chainSkipReason = "the next scene is disabled"))
+        )
+    }
+
+    /**
      * A String cold-channel key carried in the cold doc's `syncedPrefs` (e.g. AutomationEvents, which
      * moved onto the generic channel) must be adopted via `putRemote` — master-wins, version floored to
      * 0, no client→master echo — not a plain `put`. Guards the downlink apply path at the config layer.
@@ -292,4 +311,44 @@ internal class RunningConfigurationImplTest {
         assertNull(sut.configuration()["apsConfiguration"])
     }
 
+
+    private fun pumpThatIsInitialized(initialized: Boolean): PumpWithConcentration {
+        val pump = mock<PumpWithConcentration>()
+        whenever(config.appInitialized).thenReturn(true)
+        whenever(config.VERSION_NAME).thenReturn("4.0.0")
+        whenever(activePlugin.activePump).thenReturn(pump)
+        whenever(pump.isInitialized()).thenReturn(initialized)
+        whenever(pump.model()).thenReturn(PumpType.GENERIC_AAPS)
+        val autosens = mock<Constraint<Boolean>>().also { whenever(it.value()).thenReturn(false) }
+        whenever(constraintsChecker.isAutosensModeEnabled()).thenReturn(autosens)
+        return pump
+    }
+
+    /**
+     * A pod change, or a pump not paired yet, must not stop the doc. The client-control switch travels in `syncedPrefs`:
+     * without it a client shows a master that is online as offline, or says that client control is off.
+     */
+    @Test
+    fun aPumpThatIsNotInitializedLeavesOutOnlyWhatComesFromThePump() {
+        pumpThatIsInitialized(false)
+
+        val doc = sut.configuration()
+
+        assertTrue("syncedPrefs" in doc)
+        assertEquals(JsonPrimitive("4.0.0"), doc["version"])
+        assertEquals(JsonPrimitive(false), doc["usedAutosensOnMainPhone"])
+        assertNull(doc["pump"])
+        assertNull(doc["isFakingTempsByExtendedBoluses"])
+    }
+
+    @Test
+    fun anInitializedPumpSendsItsTypeAndFakingFlag() {
+        val pump = pumpThatIsInitialized(true)
+        whenever(pump.isFakingTempsByExtendedBoluses).thenReturn(true)
+
+        val doc = sut.configuration()
+
+        assertEquals(JsonPrimitive(PumpType.GENERIC_AAPS.description), doc["pump"])
+        assertEquals(JsonPrimitive(true), doc["isFakingTempsByExtendedBoluses"])
+    }
 }

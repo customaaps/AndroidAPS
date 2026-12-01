@@ -56,7 +56,6 @@ import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.LocalClientRole
-import app.aaps.core.ui.compose.LongOrShort
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.preference.PreferenceSheetContent
@@ -359,14 +358,14 @@ internal fun StatusLightsSettingsContent(settingsDef: PreferenceSubScreenDef) {
 }
 
 @Composable
-private fun CompactStatusItems(items: List<StatusItem>, shortAge: Boolean) {
+private fun CompactStatusItems(items: List<StatusItem>, modifier: Modifier = Modifier) {
     FlowRow(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         items.forEach { item ->
-            CompactStatusItem(item = item, age = if (shortAge) item.ageShort else item.age)
+            CompactStatusItem(item = item)
         }
     }
 }

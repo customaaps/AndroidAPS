@@ -6,8 +6,11 @@
     <string name="start_eating_soon_tt">Pradėti Netrukus valgysiu LT</string>
     <string name="start_hypo_tt">Pradėti Hipo LT</string>
     <string name="time_offset">Laiko poslinkis</string>
+    <string name="values_with_plus" comment="Two items with a plus between them. Example: Bolus + Carbs, or 20 g + eCarbs 10 g / 3 h (+60 min)">%1$s + %2$s</string>
+    <string name="status_age_short" comment="Age of a sensor, cannula or battery, short. d=days, h=hours. %1$d=days, %2$d=hours. Example: 2d5h">%1$dd. %2$dval.</string>
+    <string name="status_age_short_hours" comment="Age of a sensor, cannula or battery, short, used on the first day when there are no full days yet. h=hours. %1$d=hours. Example: 5h">%1$d val.</string>
     <!--    Widget-->
-    <string name="configure">Derinti skaidrumą</string>
+    <string name="configure">Derinti nepermatomumą</string>
     <string name="widget_description">AAPS valdiklis</string>
     <string name="widget_bg_graph_description">AAPS gliukozės grafikas</string>
     <string name="widget_glucose_circle_description">AAPS gliukozės apskritimas</string>
@@ -15,6 +18,31 @@
     <string name="widget_small_description">Mažas AAPS valdiklis</string>
     <!--     Activities-->
     <string name="dexcom_tir">Dexcom TIR</string>
+    <string name="agp" comment="Section title: Ambulatory Glucose Profile">AGP</string>
+    <string name="agp_title">Ambulatorinis gliukozės profilis</string>
+    <string name="agp_glycemic_overview">Glikemijos apžvalga</string>
+    <string name="agp_today">Šiandien</string>
+    <string name="agp_hours" comment="%1$d=number of hours. Example: 24h">%1$d val.</string>
+    <string name="agp_days" comment="%1$d=number of days. Example: 7d">%1$d d</string>
+    <string name="agp_no_data">Šiam laikotarpiui gliukozės duomenų nėra.</string>
+    <string name="agp_load_failed">AGP statistika neįkelta. Bandykite dar kartą.</string>
+    <string name="agp_chart_description">Glikemijos procentilių grafikas</string>
+    <string name="agp_tir_chart">Laiko ribose grafikas</string>
+    <string name="agp_percentile_10_90" comment="Glucose percentile band from the 10th to the 90th percentile">10–90%</string>
+    <string name="agp_percentile_25_75" comment="Glucose percentile band from the 25th to the 75th percentile">25–75%</string>
+    <string name="agp_percent" comment="%1$.1f=percentage value. Example: 72.4%">%1$.1f%%</string>
+    <string name="agp_range" comment="%1$s=lower glucose value, %2$s=upper glucose value. Example: 3.9–10.0">%1$s–%2$s</string>
+    <string name="agp_above" comment="%1$s=upper glucose limit. Example: &gt; 10.0">&gt; %1$s</string>
+    <string name="agp_below" comment="%1$s=lower glucose limit. Example: &lt; 3.9">&lt; %1$s</string>
+    <string name="agp_average">Vidurkis</string>
+    <string name="agp_median">Mediana</string>
+    <string name="agp_ea1c" comment="Estimated HbA1c">eA1c</string>
+    <string name="agp_gmi" comment="Glucose management indicator">GMI</string>
+    <string name="agp_standard_deviation" comment="Standard deviation of glucose values">SD</string>
+    <string name="agp_cv" comment="Coefficient of variation of glucose values">CV</string>
+    <string name="agp_available_days">D.</string>
+    <string name="agp_decimal" comment="%1$.1f=numeric AGP value without units, such as days of glucose data. Example: 13.8">%1$.1f</string>
+    <string name="hba1c_mmol_mol" comment="%1$d=HbA1c (or eA1c, GMI) in the IFCC unit mmol/mol, a whole number. Shown under the same value in percent. Example: 48 mmol/mol">%1$d mmol/mol</string>
     <string name="cgp_title">Išsamus gliukozės penkiakampis (CGP) — 14 dienų</string>
     <string name="cgp_tor" comment="Glucose Pentagon axis: Time out of Range">ToR</string>
     <string name="cgp_cv" comment="Glucose Pentagon axis: Coefficient of Variation">\%CV</string>
@@ -31,12 +59,12 @@
     <string name="cgp_pgr_extremely_high">Ypač didelė rizika</string>
     <string name="do_you_want_recalculate_tdd_stats">Ar norite iš perskaičiuoti BPD statistiką?</string>
     <string name="calculation_in_progress">Skaičiuojama</string>
-    <string name="age">Laikas</string>
+    <string name="age">Amžius</string>
     <string name="weight_label">Svoris</string>
     <string name="glucose_type">Glikemijos tipas</string>
     <string name="bg_other">Kiti</string>
     <string name="bg_meter">Matuoklis</string>
-    <string name="bg_sensor">Sensorius</string>
+    <string name="bg_sensor">Jutiklis</string>
     <!-- WizardDialog -->
     <!-- SiteRotationDialog -->
     <string name="edit_site">Redaguoti</string>
@@ -71,7 +99,6 @@
     <string name="aaps_bolus_icon_label">Bolusas</string>
     <string name="aaps_carbs_icon_label">Angliavandeniai</string>
     <string name="aaps_tbr_icon_label">Laikina bazė</string>
-    <string name="aaps_activity_icon_label">Sportas</string>
     <string name="aaps_note_icon_label">Pastaba</string>
     <string name="aaps_automation_icon_label">Automatizacija</string>
     <string name="aaps_calibration_icon_label">Kalibravimas</string>
@@ -179,7 +206,7 @@
     <string name="user_entry">Naudotojo įrašas</string>
     <string name="clone_label">Klonuoti</string>
     <string name="a11y_bg_graph_summary" comment="Screen-reader description of the glucose graph, which is drawn and so cannot be read otherwise. %1$s=the recent glucose values newest first, already joined and carrying their unit, %2$s=insulin on board with its label, %3$s=carbs on board with its label. Example: Glucose graph. Recent values 7.2, 7.0, 6.8. IOB: 1.20 U. COB: 45 g">Gliukozės grafikas. Naujausios vertės %1$s. %2$s. %3$s</string>
-    <string name="a11y_show_controls" comment="Screen-reader name of the invisible area that brings back the top bar, menu and toolbar on a short screen, where they hide by themselves.">Rodyti valdiklius</string>
+    <string name="a11y_show_controls" comment="Screen-reader action of the overview that brings back the top bar, menu and toolbar on a short screen, where they hide by themselves.">Rodyti valdiklius</string>
     <string name="a11y_notifications" comment="Screen-reader name of the notification button on the main screen. %1$d=number of notifications. Example: Notifications: 3">Įspėjimas: %1$d</string>
     <string name="a11y_tt_none" comment="Screen-reader state of the temp target chip when no temp target is running; the chip then shows the profile target.">nėra laikino tikslo, naudojamas profilio tikslas</string>
     <string name="a11y_tt_adjusted" comment="Screen-reader state of the temp target chip when the loop has changed the target; on screen this is only a colour.">tikslą pakeitė ciklas</string>
@@ -198,7 +225,6 @@
     <string name="a11y_prediction_name_uam" comment="Spoken name of the prediction for a meal the user did not enter. UAM is the term AAPS users know.">NDM prognozė</string>
     <string name="a11y_prediction_name_zt" comment="Spoken name of the prediction for what happens with no insulin at all, the zero-temp curve.">Nulinės bazės prognozė</string>
     <string name="a11y_badge_attention" comment="Screen-reader state of a navigation button that carries a warning badge. On screen the badge is a dot or an exclamation mark, which a screen reader cannot see at all.">reikalingas veiksmas</string>
-    <string name="a11y_badge_available" comment="Screen-reader state of a navigation button whose badge counts what the user can start right now. %1$d=the count. Example: 3 available">Galima pradėti: %1$d</string>
     <string name="a11y_objectives_progress" comment="Screen-reader state of the Objectives navigation button, whose badge shows progress. %1$d=objectives finished, %2$d=objectives in total. Example: 9 of 10 done">%1$d iš %2$d atlikta</string>
     <string name="execute_label" comment="Button that runs the selected quick wizard, which delivers its bolus.">Vykdyti</string>
     <string name="add_new_profile">Pridėti naują profilį</string>
@@ -231,7 +257,7 @@
     <string name="format_with_tdd">Laikas: %1$d BPD: %2$.0f U</string>
     <string name="format_with_tdd_and_pct">Laikas: %1$d BPD: %2$.0f U %3$d%%</string>
     <string name="format_with_weight">Laikas: %1$d Svoris: %2$.0f kg</string>
-    <string name="dpv_default_profile">Numatytasis profilis</string>
+    <string name="dpv_default_profile">DPV numatytasis profilis</string>
     <!-- Other dialogs -->
     <!--QuickWizard-->
     <string name="overview_edit_quickwizard_button_text">Mygtuko tekstas</string>
@@ -281,6 +307,7 @@
     <string name="permission_directory_picker_error">Nepavyko atidaryti aplanko pasirinkimo lango. Dažniausiai tai susiję su Android arba Family Link.</string>
     <string name="permission_nav_label">Leidimai</string>
     <!--    TDD Cycle Pattern -->
+    <string name="stats_tab_cycle" comment="Short tab label on the Statistics screen. The tab shows daily insulin totals laid over 28-day cycles (TDD Cycle Pattern).">BPD ciklas</string>
     <string name="cycle_offset">Ciklo poslinkis</string>
     <string name="raw_tdd">Neapdorota BPD</string>
     <string name="cleaned_tdd">Išvalyta BPD</string>
@@ -301,7 +328,7 @@
     <string name="a11y_quick_launch_remove" comment="Screen-reader label of the button that removes an action from the QuickLaunch bar. %1$s=the action name. Example: Remove Bolus wizard">Pašalinti %1$s</string>
     <string name="quick_launch_no_dynamic_items">Nėra galimų elementų</string>
     <string name="quick_launch_category_treatment">Terapija</string>
-    <string name="quick_launch_category_care">Terapija</string>
+    <string name="quick_launch_category_care">Terapijos įrašai</string>
     <string name="quick_launch_category_profile">Profilis</string>
     <string name="quick_launch_category_temp_target">Laikino tikslo ruošiniai</string>
     <string name="quick_launch_category_quick_wizard">Greitasis vedlys</string>

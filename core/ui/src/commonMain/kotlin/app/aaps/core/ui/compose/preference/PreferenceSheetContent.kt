@@ -23,23 +23,33 @@ import app.aaps.core.ui.compose.consumeOverscroll
  *   not clickable) using the def's own title + icon (e.g. wizard / fill / carbs button settings).
  *
  * Wraps [ProvidePreferenceTheme] so callers only supply the def and (optionally) surrounding chrome.
+ *
+ * The content scrolls here, so a caller must not put it in a scrolling column of its own: a vertical
+ * scroll inside another one is measured with an infinite height and crashes. Anything a caller shows
+ * above the rows, a title or a back button, goes in [header] and scrolls with them. Before, the sheets
+ * that put this straight into a bottom sheet had no scroll at all, and in a short window (large font,
+ * small screen, landscape) their last rows could not be reached (#5564).
  */
 @Composable
 fun PreferenceSheetContent(
     settingsDef: PreferenceSubScreenDef,
     modifier: Modifier = Modifier,
+    header: @Composable () -> Unit = {},
     scrollable: Boolean = true
 ) {
     // Without it a key's own visibility rule is skipped, and the sheet showed rows the settings screen
     // hides (insulin age and battery age thresholds on a patch pump).
     val visibilityContext = LocalVisibilityContext.current
-    ProvidePreferenceTheme {
-        val scrollModifier = if (scrollable) {
-            modifier.consumeOverscroll().verticalScroll(rememberScrollState())
-        } else {
-            modifier
-        }
-        Column(modifier = scrollModifier) {
+    // consumeOverscroll: at the end of the rows the left-over scroll would drag the bottom sheet instead.
+    // scrollable = false is for a caller whose parent already scrolls as a whole.
+    val scrollModifier = if (scrollable) {
+        modifier.consumeOverscroll().verticalScroll(rememberScrollState())
+    } else {
+        modifier
+    }
+    Column(modifier = scrollModifier) {
+        header()
+        ProvidePreferenceTheme {
             val groups = settingsDef.items.filterIsInstance<PreferenceSubScreenDef>()
             if (groups.isEmpty()) {
                 // Single flat list → one always-expanded card titled by the def itself.

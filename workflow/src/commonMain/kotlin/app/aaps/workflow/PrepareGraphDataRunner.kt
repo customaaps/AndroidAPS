@@ -6,7 +6,11 @@ import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.iob.InMemoryGlucoseValue
 import app.aaps.core.data.model.CA
 import app.aaps.core.data.model.TE
+
 import app.aaps.core.data.model.rawObservationEstimatorSupported
+
+import app.aaps.core.data.time.SystemTimeZone
+
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.aps.AutosensData
 import app.aaps.core.interfaces.aps.AutosensDataStore
@@ -14,11 +18,9 @@ import app.aaps.core.interfaces.aps.AutosensResult
 import app.aaps.core.interfaces.aps.IobTotal
 import app.aaps.core.interfaces.calibration.CalibrationContext
 import app.aaps.core.interfaces.concurrent.withLock
-import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.overview.graph.AbsIobGraphData
 import app.aaps.core.interfaces.overview.graph.AcceIsfGraphData
 import app.aaps.core.interfaces.overview.graph.ActivityGraphData
@@ -45,6 +47,7 @@ import app.aaps.core.interfaces.overview.graph.RatioGraphData
 import app.aaps.core.interfaces.overview.graph.TimeRange
 import app.aaps.core.interfaces.overview.graph.VarSensGraphData
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.profile.EffectiveProfile
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.profiling.Profiler
@@ -53,18 +56,20 @@ import app.aaps.core.interfaces.rx.events.EventAutosensCalculationFinished
 import app.aaps.core.interfaces.rx.events.EventBucketedDataCreated
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
+import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.interfaces.workflow.CalculationWorkflow
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.objects.aps.IsfForCarbs
 import app.aaps.core.objects.extensions.combine
 import app.aaps.core.objects.workflow.WorkOutcome
 import app.aaps.workflow.iob.fromCarbs
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.abs
 import kotlin.math.max
@@ -76,9 +81,12 @@ import kotlin.time.Instant
  * Merged worker covering: BG load+smooth, bucketed data prep, BG readings prep,
  * IOB/COB autosens (oref1 or oref), and the IOB/autosens graph data pass.
  *
- * [bgDataReload] controls the optional initial DB load+smooth pass.
- * [emitFinalProgress] is set when this phase is the last in the chain (HISTORY);
+ * [PrepareGraphData.bgDataReload] controls the optional initial DB load+smooth pass.
+ * [PrepareGraphData.emitFinalProgress] is set when this phase is the last in the chain (HISTORY);
  * otherwise [PostCalculationRunner] emits the final signal.
+ *
+ * The steps that only fill the graphs run through [graphStep], so an error in them does not stop the
+ * loop.
  */
 @Inject
 class PrepareGraphDataRunner(
@@ -91,13 +99,14 @@ class PrepareGraphDataRunner(
     private val profileFunction: ProfileFunction,
     private val profileUtil: ProfileUtil,
     private val preferences: Preferences,
-    private val config: Config,
     private val profiler: Profiler,
     private val decimalFormatter: DecimalFormatter,
-    private val processedDeviceStatusData: ProcessedDeviceStatusData,
+    fabricPrivacy: FabricPrivacy,
     private val scope: CoroutineScope,
     private val autosensDataProvider: () -> AutosensData
 ) : CalculationPhase {
+
+    private val errorReports = CalculationErrorReports(fabricPrivacy)
 
     /**
      * Runs one prepare phase.
@@ -123,12 +132,15 @@ class PrepareGraphDataRunner(
         }
         if (isStopped()) return WorkOutcome.Stopped
 
+        // Before anything is picked with the window: the post pass moves it on only at the end of the run (#5614).
+        if (data.liveWindow) data.overviewData.moveLiveWindowTo(Instant.fromEpochMilliseconds(dateUtil.now()), SystemTimeZone.current())
+
         // ===== Phase 2: Bucketed data → cache (was PrepareBucketedDataWorker) =====
-        prepareBucketedData(data)
+        graphStep("prepareBucketedData") { prepareBucketedData(data) }
         if (isStopped()) return WorkOutcome.Stopped
 
         // ===== Phase 3: BG readings → cache (was PrepareBgDataWorker) =====
-        prepareBgData(data)
+        graphStep("prepareBgData") { prepareBgData(data) }
 
         data.signals.emitProgress(CalculationWorkflow.ProgressData.DRAW_BG, 100)
         if (isStopped()) return WorkOutcome.Stopped
@@ -139,7 +151,7 @@ class PrepareGraphDataRunner(
         val superseded = { isStopped() || workflowChainData.prepareFor(job, generation) == null }
         if (activePlugin.activeSensitivity.isOref1) runIobCobOref1(data, isStopped, superseded) else runIobCobOref(data, isStopped, superseded)
         if (isStopped()) return WorkOutcome.Stopped
-        prepareIobAutosensGraphData(data, isStopped)
+        graphStep("prepareIobAutosensGraphData") { prepareIobAutosensGraphData(data, isStopped) }
         if (isStopped()) return WorkOutcome.Stopped
         data.signals.emitProgress(CalculationWorkflow.ProgressData.DRAW_IOB, 100)
 
@@ -149,6 +161,32 @@ class PrepareGraphDataRunner(
         }
 
         return WorkOutcome.Success
+    }
+
+    /**
+     * Runs a step that only fills the graphs, so that an error in it does not stop the loop (#5662).
+     *
+     * The loop runs after this phase, and only when the phase succeeds. It needs the glucose data and the
+     * IOB and COB pass, and these still fail the phase when they throw. It needs nothing that these steps
+     * write: they fill the overview cache, which only the screens read. The IOB graph step also fills the
+     * IOB cache of the calculator, which the loop reads, but a value is stored there only when it is
+     * complete. So an error here should cost the graph, not the loop run for this glucose reading. With
+     * bad data that stays in the graph window, it used to cost every run until the data was out of it.
+     *
+     * The graph then keeps its old values, and nothing on the screen shows it. So the error is logged
+     * every time and sent to Crashlytics once per kind, see [CalculationErrorReports]. Throwable, as in
+     * the executor: whatever the step throws, the graph is all it can cost.
+     */
+    private suspend fun graphStep(step: String, body: suspend () -> Unit) {
+        try {
+            body()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            val message = "Graph step $step failed, the calculation goes on without it"
+            aapsLogger.error(LTag.AUTOSENS, message, e)
+            errorReports.report(message, e)
+        }
     }
 
     /**
@@ -374,6 +412,8 @@ class PrepareGraphDataRunner(
                 ads.roundUpTime(bucketedData[0].timestamp),
                 true
             )
+            // Loaded when the first bucket needs it, see isfForCarbsFrom
+            var isfForCarbs: IsfForCarbs? = null
             // start from oldest to be able sub cob
             for (i in bucketedData.size - 4 downTo 0) {
                 data.signals.emitProgress(CalculationWorkflow.ProgressData.IOB_COB_OREF, 100 - (100.0 * i / bucketedData.size).toInt())
@@ -410,7 +450,8 @@ class PrepareGraphDataRunner(
                 autosensData.bg = bg
                 delta = bg - bucketedData[i + 1].recalculated
                 avgDelta = (bg - bucketedData[i + 3].recalculated) / 3
-                val sens = profile.getIsfMgdlForCarbs(bgTime, "iobCobOref1Worker", config, processedDeviceStatusData)
+                val carbsIsf = isfForCarbs ?: isfForCarbsFrom(bucketedData[i].timestamp).also { isfForCarbs = it }
+                val sens = bucketIsfForCarbs(carbsIsf, profile, bgTime, bucketedData[i].timestamp, i)
                 val iob = data.iobCobCalculator.calculateFromTreatmentsAndTemps(bgTime, profile)
                 val bgi = -iob.activity * sens * 5
                 val deviation = delta - bgi
@@ -454,7 +495,7 @@ class PrepareGraphDataRunner(
                     autosensData.carbsFromBolus += recentCarbTreatment.amount
                     val isAAPSOrWeighted = activePlugin.activeSensitivity.isMinCarbsAbsorptionDynamic
                     if (recentCarbTreatment.amount > 0) {
-                        val sensForCarbs = profile.getIsfMgdlForCarbs(recentCarbTreatment.timestamp, "fromCarbs", config, processedDeviceStatusData)
+                        val sensForCarbs = carbsIsf.isfMgdl(profile, recentCarbTreatment.timestamp)
                         val ic = profile.getIc(recentCarbTreatment.timestamp)
                         autosensData.activeCarbsList.add(fromCarbs(recentCarbTreatment, isOref1 = true, isAAPSOrWeighted, sensForCarbs, ic, aapsLogger, dateUtil, preferences))
                     }
@@ -545,7 +586,7 @@ class PrepareGraphDataRunner(
 
                 // add one neutral deviation every 2 hours to help decay over long exclusion periods
                 // Local wall clock, exactly what GregorianCalendar read before.
-                val local = Instant.fromEpochMilliseconds(bgTime).toLocalDateTime(TimeZone.currentSystemDefault())
+                val local = Instant.fromEpochMilliseconds(bgTime).toLocalDateTime(SystemTimeZone.current())
                 val minute = local.minute
                 val hours = local.hour
                 if (minute in 0..4 && hours % 2 == 0) autosensData.extraDeviation.add(0.0)
@@ -601,6 +642,8 @@ class PrepareGraphDataRunner(
                 ads.roundUpTime(bucketedData[0].timestamp),
                 true
             )
+            // Loaded when the first bucket needs it, see isfForCarbsFrom
+            var isfForCarbs: IsfForCarbs? = null
             // start from oldest to be able to sub cob
             for (i in bucketedData.size - 4 downTo 0) {
                 data.signals.emitProgress(CalculationWorkflow.ProgressData.IOB_COB_OREF, 100 - (100.0 * i / bucketedData.size).toInt())
@@ -637,7 +680,8 @@ class PrepareGraphDataRunner(
                 autosensData.bg = bg
                 delta = bg - bucketedData[i + 1].recalculated
                 avgDelta = (bg - bucketedData[i + 3].recalculated) / 3
-                val sens = profile.getIsfMgdlForCarbs(bgTime, "IobCobOrefWorker", config, processedDeviceStatusData)
+                val carbsIsf = isfForCarbs ?: isfForCarbsFrom(bucketedData[i].timestamp).also { isfForCarbs = it }
+                val sens = bucketIsfForCarbs(carbsIsf, profile, bgTime, bucketedData[i].timestamp, i)
                 val iob = data.iobCobCalculator.calculateFromTreatmentsAndTemps(bgTime, profile)
                 val bgi = -iob.activity * sens * 5
                 val deviation = delta - bgi
@@ -679,7 +723,7 @@ class PrepareGraphDataRunner(
                     autosensData.carbsFromBolus += recentCarbTreatment.amount
                     val isAAPSOrWeighted = activePlugin.activeSensitivity.isMinCarbsAbsorptionDynamic
                     if (recentCarbTreatment.amount > 0) {
-                        val sensForCarbs = profile.getIsfMgdlForCarbs(recentCarbTreatment.timestamp, "fromCarbs", config, processedDeviceStatusData)
+                        val sensForCarbs = carbsIsf.isfMgdl(profile, recentCarbTreatment.timestamp)
                         val ic = profile.getIc(recentCarbTreatment.timestamp)
                         autosensData.activeCarbsList.add(fromCarbs(recentCarbTreatment, isOref1 = false, isAAPSOrWeighted, sensForCarbs, ic, aapsLogger, dateUtil, preferences))
                     }
@@ -782,6 +826,30 @@ class PrepareGraphDataRunner(
             rxBus.send(EventAutosensCalculationFinished(data.triggeredByNewBG))
         }
     }
+
+    /**
+     * The stored loop results the buckets from [oldestReading] on need. Loaded when the first bucket is
+     * calculated: the buckets go from the oldest, and most runs calculate only the newest one or two, so
+     * this reads about one day of results and not the whole span of the cache. The 5 minutes before cover
+     * the carbs of that first bucket.
+     */
+    private suspend fun isfForCarbsFrom(oldestReading: Long): IsfForCarbs =
+        IsfForCarbs.load(persistenceLayer, oldestReading - T.mins(5).msecs(), dateUtil.now())
+
+    /**
+     * The ISF for carbs of one bucket, the same on a master and on its clients (issue #5404).
+     *
+     * The loop results count up to the bucket's own reading, [readingTime], not up to [bgTime], which is
+     * rounded up to the next minute. The loop run that this reading starts ends inside that minute. It would
+     * count or not depending on whether it had finished when the bucket was calculated, and a master
+     * calculates the bucket before its loop runs. The profile ISF, when it applies, is read at [bgTime], as
+     * it always was.
+     */
+    private fun bucketIsfForCarbs(isfForCarbs: IsfForCarbs, profile: EffectiveProfile, bgTime: Long, readingTime: Long, index: Int): Double =
+        isfForCarbs.isfMgdl(profile, bgTime, resultsUntil = readingTime).also {
+            // The newest bucket only, once per run: enough to compare a master and its client
+            if (index == 0) aapsLogger.debug(LTag.AUTOSENS) { "ISF for carbs at ${dateUtil.dateAndTimeAndSecondsString(readingTime)}: $it" }
+        }
 
     // ---------- Phase 5: IOB/autosens graph data (was PrepareIobAutosensGraphDataWorker) ----------
 

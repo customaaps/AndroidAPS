@@ -19,33 +19,10 @@ plugins {
  * A plain `kotlin("jvm")` module rather than a multiplatform one: it has exactly one target, and
  * Gradle resolves the `jvm` variant of every multiplatform module it depends on.
  */
-/**
- * Which module owns which strings, generated rather than hand written.
- *
- * The list is `StringOwnerModules.ALL`, shared with `:app` and `:ios:shell`, so a module added to
- * the build cannot be missing from one platform and present on another. That is not theoretical:
- * this shell had five of sixteen and rendered plugin names as string names until it was run.
- */
 
 /** The same build stamp `:app` puts in BuildConfig.BUILDVERSION: short commit and date. */
-fun buildStamp(): String {
-    val commit = try {
-        val out = File.createTempFile("git-build", "")
-        // `--exclude=ios-testflight-*` for the same reason as in `:app` - the tag names one past iOS
-        // submission, and `git describe` would otherwise report it however far away it is.
-        ProcessBuilder("git", "describe", "--always", "--abbrev=7", "--exclude=ios-testflight-*").redirectOutput(out).start().waitFor()
-        out.readText().trim()
-    } catch (_: Exception) {
-        "NoGitSystemAvailable"
-    }
-    return "$commit-" + SimpleDateFormat("yyyy.MM.dd").format(Date())
-}
-/**
- * The version this build reports, from the same constant the Android app uses.
- *
- * Without it the About dialog showed a hardcoded placeholder, which is worse than showing nothing:
- * a user quoting it in a bug report names a build that does not exist.
- */
+fun buildStamp(): String = providers.gitDescribe() + "-" + SimpleDateFormat("yyyy.MM.dd").format(Date())
+
 /**
  * The app icon, copied from the one place it lives rather than checked in twice.
  *
@@ -140,6 +117,12 @@ val makeIcns = tasks.register<Exec>("makeDesktopIcns") {
     )
 }
 
+/**
+ * The version this build reports, from the same constant the Android app uses.
+ *
+ * Without it the About dialog showed a hardcoded placeholder, which is worse than showing nothing:
+ * a user quoting it in a bug report names a build that does not exist.
+ */
 val generateBuildInfo = tasks.register<GenerateBuildInfoTask>("generateDesktopBuildInfo") {
     version.set(Versions.appVersion)
     buildStamp.set(buildStamp())
@@ -149,6 +132,13 @@ val generateBuildInfo = tasks.register<GenerateBuildInfoTask>("generateDesktopBu
     outputDir.set(layout.buildDirectory.dir("generated/buildInfo"))
 }
 
+/**
+ * Which module owns which strings, generated rather than hand written.
+ *
+ * The list is `StringOwnerModules.ALL`, shared with `:app` and `:ios:shell`, so a module added to
+ * the build cannot be missing from one platform and present on another. That is not theoretical:
+ * this shell had five of sixteen and rendered plugin names as string names until it was run.
+ */
 val generateStringOwners = tasks.register<GenerateStringOwnerRegistryTask>("generateDesktopStringOwners") {
     owners.set(StringOwnerModules.ALL)
     packageName.set("app.aaps.desktop.shell.di")
@@ -159,7 +149,6 @@ val generateStringOwners = tasks.register<GenerateStringOwnerRegistryTask>("gene
 }
 
 kotlin {
-    compilerOptions { jvmTarget.set(Versions.jvmTarget) }
     sourceSets.main {
         kotlin.srcDir(generateStringOwners)
         kotlin.srcDir(generateBuildInfo)
@@ -203,6 +192,11 @@ dependencies {
     // phone runs, so a payload parses identically on both.
     implementation(libs.org.json.android)
 
+    // The OS key stores the encryption keys live in: DPAPI (through jna-platform's Crypt32Util), the
+    // macOS Keychain and libsecret. One library for all three; see the `secure` package.
+    implementation(libs.jna)
+    implementation(libs.jna.platform)
+
     // The plugins the client runs, mirroring the list :ios:shell carries. Metro finds their
     // @ContributesBinding classes through these, which is what turns the graph from an anchor into
     // the real app. No pump driver except the virtual one: a desktop has no Bluetooth radio to
@@ -243,12 +237,18 @@ tasks.withType<Test> {
     // reference to the build script there breaks the configuration cache.
     val testHome = project.layout.buildDirectory.dir("test-home").get().asFile
     systemProperty("user.home", testHome.absolutePath)
+    // Keys in files under that home, never in the real Keychain or keyring of whoever runs the tests.
+    // The tests of the OS key stores themselves construct those directly.
+    systemProperty("aaps.desktop.keyVault", "file")
     doFirst { testHome.deleteRecursively() }
 }
 
 compose.desktop {
     application {
         mainClass = "app.aaps.desktop.shell.MainKt"
+        // JNA calls into the OS key stores. From JDK 24 that is a "restricted method": allowed today with a
+        // warning, blocked in a future release unless native access is enabled. JDK 21 accepts the flag too.
+        jvmArgs += "--enable-native-access=ALL-UNNAMED"
 
         nativeDistributions {
             // The client name, matching `DesktopClientConfig.appName` and the `aapsclient` flavour
@@ -259,6 +259,10 @@ compose.desktop {
             // jpackage demands a plain numeric version - an MSI rejects anything else - so the
             // `-dev-b-kmp` style suffix that Versions.appVersion carries is trimmed off here.
             packageVersion = Versions.appVersion.substringBefore('-')
+            // The packaged app carries a trimmed JRE with only the modules the plugin can detect. JNA
+            // needs sun.misc.Unsafe from jdk.unsupported, which it cannot detect; without it every OS
+            // key store fails to load and the keys fall back to plain files.
+            modules("jdk.unsupported")
             // jpackage embeds a JRE, so the user installs an app rather than a JVM.
             targetFormats(
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi,
@@ -272,6 +276,36 @@ compose.desktop {
             }
         }
     }
+}
+
+/**
+ * Packs the app image into a zip, for a machine where the installer cannot run.
+ *
+ * The MSI goes through Windows Installer, and a managed machine often forbids that: the user gets
+ * "The system administrator has set policies to prevent this installation" and there is nothing in
+ * the package that can change it. An installer in `.exe` form would not help either - jpackage
+ * builds that one by wrapping the same MSI. This zip holds what the installer would have laid down,
+ * the launcher and the bundled JRE, so the user unpacks it anywhere they may write and starts the
+ * `.exe`. No installer, no administrator.
+ *
+ * It takes the app image of `createDistributable`, the same one `packageMsi` packs, rather than the
+ * release one: the release build type runs ProGuard, and nothing here carries the keep rules that
+ * would need.
+ *
+ * The zip carries the `AAPSClient` folder itself, not its contents, so unpacking it cannot scatter
+ * a JRE over the user's Downloads. Settings are not inside it - they live in `~/.aaps` - so an
+ * update is "delete the folder, unpack the new one", and an installed client and an unpacked one
+ * share the same data.
+ */
+tasks.register<Zip>("zipDistributable") {
+    group = "compose desktop"
+    description = "Packs the app image into a zip that runs without an installer."
+    dependsOn("createDistributable")
+    // Where the Compose plugin leaves the app image. Its own task type is not part of the plugin's
+    // public API, so the path is written out rather than read from the task.
+    from(layout.buildDirectory.dir("compose/binaries/main/app"))
+    archiveFileName.set("$desktopPackageName-${Versions.appVersion.substringBefore('-')}-portable.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("compose/binaries/main/zip"))
 }
 
 // Crockford's org.json comes in transitively with socket.io-client. It is excluded so that the
