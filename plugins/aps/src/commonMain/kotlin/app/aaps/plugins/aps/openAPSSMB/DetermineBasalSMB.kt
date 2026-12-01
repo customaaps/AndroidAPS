@@ -114,7 +114,7 @@ class DetermineBasalSMB(
             val targetEven = if (profile.out_units == "mmol/L") {
                 round(profile.target_bg / 18.0, 1) * 10.0 % 2.0 == 0.0
             } else {
-                round(profile.target_bg).toInt() % 2 == 0
+                round(profile.target_bg, 0).toInt() % 2 == 0
             }
             if (!targetEven) {
                 consoleError.add("SMB disabled because profile target is odd")
