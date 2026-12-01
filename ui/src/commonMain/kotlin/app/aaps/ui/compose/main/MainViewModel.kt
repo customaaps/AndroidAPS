@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.aaps.core.data.format.NumberFormat
 import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.SceneLifecycle
@@ -296,7 +295,7 @@ class MainViewModel(
         val rmExpired = rmIsFinite && now >= rmData.timestamp + rmData.duration
         if (rmExpired) overviewDataCache.refreshRunningMode()
 
-        val tbrExpired = tbrData != null && (tbrData.isRunning || tbrData.state != TbrState.NONE) && tbrData.duration > 0
+        val tbrExpired = tbrData != null && tbrData.state != TbrState.NONE && tbrData.duration > 0
             && now >= tbrData.timestamp + tbrData.duration
         if (tbrExpired) overviewDataCache.refreshTbr()
         val tbrRunning = tbrData != null && tbrData.state != TbrState.NONE && !tbrExpired
@@ -373,16 +372,11 @@ class MainViewModel(
             runningModeProgress = rmProgress,
             runningModeRecordId = if (rmExpired) 0 else rmData?.recordId ?: 0,
             tbrState = if (tbrExpired) TbrState.NONE else tbrData?.state ?: TbrState.NONE,
-            tbrText = if (tbrExpired) "—" else formatTbrValue(tbrData),
+            tbrText = if (tbrExpired) "—" else tbrText,
             tbrProgress = tbrProgress
         )
     }
 
-    private fun formatTbrValue(data: TbrDisplayData?): String {
-        val value = data?.displayValue(preferences.get(BooleanKey.OverviewTempBasalAsPercent)) ?: return "—"
-        return if (value.isPercent) NumberFormat.UP_TO_1_DECIMAL.format(value.value) + "%"
-        else rh.gs(CoreUiStrings.pump_base_basal_rate_dynamic, NumberFormat.UP_TO_2_DECIMALS.format(value.value))
-    }
 
     /**
      * Execute QuickWizard by GUID. WIZARD mode runs the shared prepare→confirm spine (master delivers
