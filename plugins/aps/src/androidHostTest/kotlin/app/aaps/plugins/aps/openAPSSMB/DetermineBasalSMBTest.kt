@@ -141,7 +141,7 @@ class DetermineBasalSMBTest : TestBaseWithProfile() {
             microBolusAllowed = false,
             currentTime = currentTime,
             flatBGsDetected = false,
-            dynIsfMode = dynIsfMode
+            dynIsfMode = false
         )
 
     /** Dividing by the basal gave Infinity, and every such loop run was reported as a non-finite value. */

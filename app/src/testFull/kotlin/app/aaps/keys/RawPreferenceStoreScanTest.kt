@@ -89,6 +89,16 @@ class RawPreferenceStoreScanTest {
         "implementation/src/jvmMain/kotlin/app/aaps/implementation/maintenance/cloud/DesktopGoogleDriveProvider.kt" to "cloud export, desktop part",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/cloud/GoogleTokens.kt" to "holds the cloud token store the providers above use",
 
+        // --- The fork's own stores, below the key registry ---
+        "app/src/main/kotlin/app/aaps/implementations/ConfigImpl.kt" to
+            "reads the engineering flag straight from the store: Preferences.get consults isEngineeringMode, so the accessor would recurse",
+        "plugins/period-calendar/src/androidMain/kotlin/app/aaps/plugins/periodcalendar/services/CycleCounterService.kt" to
+            "cycle tracking keeps its own names, outside the registered keys",
+        "plugins/period-calendar/src/androidMain/kotlin/app/aaps/plugins/periodcalendar/services/CycleNotificationService.kt" to
+            "cycle notification switches, same as the service above",
+        "plugins/source/src/androidMain/kotlin/app/aaps/plugins/source/libre2/Libre2ConnectionOptions.kt" to
+            "Libre 2 link options live in their own file, outside the registered keys",
+
         // --- Runs before DI exists ---
         "implementation/src/androidMain/kotlin/app/aaps/implementation/utils/fabric/FabricPrivacyImpl.kt" to "reads before the graph is built (DI cycle)",
         "implementation/src/iosMain/kotlin/app/aaps/implementation/utils/fabric/FabricPrivacyImpl.kt" to "same, on iOS",
@@ -142,7 +152,7 @@ class RawPreferenceStoreScanTest {
 
     /** Production Kotlin, excluding tests, build output, and `wear` - which has its own store. */
     private fun scan(): List<String> {
-        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest", "/wear/", "/_disabled/")
+        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest", "/wear/", "/_disabled/", "/desktop/shell/bin/")
         val root = repoRoot()
         val files = root.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
