@@ -12,7 +12,7 @@ plugins {
 kotlin {
     android {
         namespace = "app.aaps.plugins.periodcalendar"
-        compileSdk = Versions.compileSdk
+        compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
         minSdk = Versions.minSdk
         androidResources { enable = true }
         withHostTest {

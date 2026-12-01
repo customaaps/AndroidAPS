@@ -38,6 +38,9 @@ open class TriggerTestBase : TestBaseWithProfile() {
     @BeforeEach
     fun prepareMock1() {
         whenever(iobCobCalculator.ads).thenReturn(autosensDataStore)
+        // Mockito answers an empty list for a List-returning method, and the native series is read
+        // first: an empty native list would hide the standard one the tests stub.
+        whenever(autosensDataStore.getBucketedDataNativeTableCopy()).thenReturn(null)
         whenever(activePlugin.activePump).thenReturn(pumpPluginWithConcentration)
         whenever(pumpPluginWithConcentration.pumpDescription).thenReturn(pumpDescription)
         whenever(pumpPluginWithConcentration.lastDataTime).thenReturn(MutableStateFlow(0L))

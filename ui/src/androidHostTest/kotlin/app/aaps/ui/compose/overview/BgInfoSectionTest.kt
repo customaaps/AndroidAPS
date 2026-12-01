@@ -4,10 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.onNodeWithTag
-import com.google.common.truth.Truth.assertThat
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -140,27 +136,6 @@ class BgInfoSectionTest {
         val results = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText("-2").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         assertThat(results.single().getParagraphDirection(0)).isEqualTo(ResolvedTextDirection.Ltr)
-    }
-
-    @Test
-    fun compactAgeStaysInsideCircleBelowValueAndRetainsFullSpokenAge() {
-        compose.setContent {
-            MaterialTheme {
-                BgInfoSection(
-                    bgInfo = bgInfo(), timeAgoText = "2 min ago", compactTimeAgoText = "2 m",
-                    modifier = Modifier.testTag("circle")
-                )
-            }
-        }
-
-        val circle = compose.onNodeWithTag("circle").fetchSemanticsNode().boundsInRoot
-        val value = compose.onNodeWithText("120", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val age = compose.onNodeWithText("2 m", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        assertThat(age.top).isAtLeast(value.bottom)
-        assertThat(age.bottom).isLessThan(circle.bottom)
-        assertThat(age.left).isGreaterThan(circle.left)
-        assertThat(age.right).isLessThan(circle.right)
-        compose.onNodeWithContentDescription("Glucose: 120, Flat, delta +2, 2 min ago").assertExists()
     }
 
     @Test

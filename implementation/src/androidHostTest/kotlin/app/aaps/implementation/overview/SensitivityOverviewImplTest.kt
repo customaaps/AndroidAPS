@@ -62,6 +62,8 @@ class SensitivityOverviewImplTest : TestBaseWithProfile() {
         runBlocking {
             whenever(profileFunction.getProfile()).thenReturn(effectiveProfile)
             whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MGDL)
+            // No stored loop results unless a test asks for them: IsfForCarbs then falls back to the profile.
+            whenever(persistenceLayer.getLoopSensitivities(any(), any())).thenReturn(emptyList())
         }
     }
 

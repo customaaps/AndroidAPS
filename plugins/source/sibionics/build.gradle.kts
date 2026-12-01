@@ -29,7 +29,7 @@ val generateSibionicsStrings = tasks.register<GenerateKeyStringsTask>("generateS
 kotlin {
     android {
         namespace = "app.aaps.plugins.source.sibionics"
-        compileSdk = Versions.compileSdk
+        compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
         minSdk = Versions.minSdk
         androidResources { enable = true }
         // isIncludeAndroidResources is what makes Robolectric work - see :core:ui for the detail.

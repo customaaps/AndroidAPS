@@ -23,6 +23,7 @@ import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.UnitDoubleKey
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.plugins.aps.openAPSAMA.DetermineBasalAMA
@@ -422,7 +423,7 @@ Safety: Limiting max percent rate to 200% because of pump limit
         whenever(preferences.getRaw(UnitDoubleKey.NightModeBgOffset)).thenReturn(0.0)
         whenever(preferences.get(BooleanKey.NightModeWithCOB)).thenReturn(false)
         whenever(preferences.get(BooleanKey.NightModeLowTT)).thenReturn(false)
-        whenever(dateUtil.now()).thenReturn(MidnightTime.calcMidnightPlusMinutes(nowMinutesSinceMidnight))
+        whenever(dateUtil.now()).thenReturn(MidnightTime.plusMinutes(nowMinutesSinceMidnight, SystemTimeZone.current()))
         val glucoseStatus = mock<GlucoseStatus>()
         whenever(glucoseStatus.glucose).thenReturn(glucose)
         whenever(glucoseStatusProvider.glucoseStatusData).thenReturn(glucoseStatus)
