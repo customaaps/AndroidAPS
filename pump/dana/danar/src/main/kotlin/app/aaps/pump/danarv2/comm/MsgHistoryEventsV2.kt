@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.pump.dana.DanaPump
+import app.aaps.core.interfaces.pump.PumpSuspendSync
 import app.aaps.pump.dana.R
 import app.aaps.pump.danar.comm.MessageBase
 import kotlinx.coroutines.runBlocking
@@ -237,7 +238,8 @@ class MsgHistoryEventsV2(
                     LTag.PUMPBTCOMM,
                     "EVENT SUSPEND_ON (" + recordCode + ") " + dateUtil.dateAndTimeString(datetime) + " (" + datetime + ")"
                 )
-                status = rh.gs(R.string.localization_history_suspend_on) + " " + dateUtil.timeString(datetime)
+                runBlocking { PumpSuspendSync.started(pumpSync, datetime, datetime, PumpType.DANA_RV2, danaPump.serialNumber) }
+                status = "SUSPEND_ON " + dateUtil.timeString(datetime)
             }
 
             DanaPump.HistoryEntry.SUSPEND_OFF         -> {
@@ -245,7 +247,8 @@ class MsgHistoryEventsV2(
                     LTag.PUMPBTCOMM,
                     "EVENT SUSPEND_OFF (" + recordCode + ") " + dateUtil.dateAndTimeString(datetime) + " (" + datetime + ")"
                 )
-                status = rh.gs(R.string.localization_history_suspend_off) + " " + dateUtil.timeString(datetime)
+                runBlocking { PumpSuspendSync.ended(pumpSync, datetime, datetime, PumpType.DANA_RV2, danaPump.serialNumber) }
+                status = "SUSPEND_OFF " + dateUtil.timeString(datetime)
             }
 
             DanaPump.HistoryEntry.REFILL              -> {

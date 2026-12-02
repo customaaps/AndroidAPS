@@ -19,8 +19,6 @@ import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.compose.main.TempTargetChipState
 import app.aaps.ui.compose.overview.chips.CobUiState
-import app.aaps.ui.compose.overview.chips.CycleChip
-import app.aaps.ui.compose.overview.chips.CycleChipUiState
 import app.aaps.ui.compose.overview.chips.IobCobChipsRow
 import app.aaps.ui.compose.overview.chips.IobUiState
 import app.aaps.ui.compose.overview.chips.ProfileChip
@@ -48,38 +46,33 @@ fun OverviewChipsColumn(
     tempTargetSceneManaged: Boolean = false,
     tbrState: TbrState,
     tbrText: String = "",
+    tbrProgress: Float = 0f,
     iobUiState: IobUiState,
     cobUiState: CobUiState,
     sensitivityUiState: SensitivityUiState,
-    cycleUiState: CycleChipUiState = CycleChipUiState(),
     onNavigate: (NavigationRequest) -> Unit,
     onTbrChipClick: () -> Unit,
     onIobChipClick: () -> Unit,
+    // The command chips (running mode / profile / temp target) open mutating screens — their click is disabled on an
+    // unpaired client (same MASTER_OR_PAIRED_CLIENT gate as nav/Manage), while the chip stays visible as status.
     commandsAllowed: Boolean = true,
-    showPrimaryChips: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        if (showPrimaryChips) {
-            OverviewPrimaryChips(
-                runningMode = runningMode,
-                runningModeText = runningModeText,
-                runningModeRemaining = runningModeRemaining,
-                runningModeProgress = runningModeProgress,
-                runningModeSceneManaged = runningModeSceneManaged,
-                smbEnabled = smbEnabled,
-                profileName = profileName,
-                isProfileModified = isProfileModified,
-                profileProgress = profileProgress,
-                profileSceneManaged = profileSceneManaged,
-                onNavigate = onNavigate,
-                commandsAllowed = commandsAllowed
-            )
-        }
-        OverviewSecondaryChips(
+        NarrowChips(
+            runningMode = runningMode,
+            runningModeText = runningModeText,
+            runningModeRemaining = runningModeRemaining,
+            runningModeProgress = runningModeProgress,
+            runningModeSceneManaged = runningModeSceneManaged,
+            smbEnabled = smbEnabled,
+            profileName = profileName,
+            isProfileModified = isProfileModified,
+            profileProgress = profileProgress,
+            profileSceneManaged = profileSceneManaged,
             tempTargetText = tempTargetText,
             tempTargetState = tempTargetState,
             tempTargetProgress = tempTargetProgress,
@@ -87,6 +80,7 @@ fun OverviewChipsColumn(
             tempTargetSceneManaged = tempTargetSceneManaged,
             tbrState = tbrState,
             tbrText = tbrText,
+            tbrProgress = tbrProgress,
             onNavigate = onNavigate,
             onTbrChipClick = onTbrChipClick,
             commandsAllowed = commandsAllowed
@@ -96,27 +90,15 @@ fun OverviewChipsColumn(
             cobUiState = cobUiState,
             onIobChipClick = onIobChipClick
         )
-        if (cycleUiState.visible) {
-            CycleChip(
-                dayText = cycleUiState.dayText,
-                phaseLabel = cycleUiState.phaseLabel,
-                colorHex = cycleUiState.colorHex,
-                onClick = {
-                    if (cycleUiState.pluginClassName.isNotBlank()) {
-                        onNavigate(NavigationRequest.Plugin(cycleUiState.pluginClassName))
-                    }
-                }
-            )
-        }
         SensitivityChipBlock(
-            state = sensitivityUiState.copy(isfFrom = "", isfTo = ""),
+            state = sensitivityUiState,
             modifier = Modifier.fillMaxWidth()
         )
     }
 }
 
 @Composable
-fun OverviewPrimaryChips(
+private fun NarrowChips(
     runningMode: RM.Mode?,
     runningModeText: String,
     runningModeRemaining: String,
@@ -127,12 +109,19 @@ fun OverviewPrimaryChips(
     isProfileModified: Boolean,
     profileProgress: Float,
     profileSceneManaged: Boolean,
+    tempTargetText: String,
+    tempTargetState: TempTargetChipState,
+    tempTargetProgress: Float,
+    tempTargetReason: TT.Reason?,
+    tempTargetSceneManaged: Boolean,
+    tbrState: TbrState,
+    tbrText: String = "",
+    tbrProgress: Float = 0f,
     onNavigate: (NavigationRequest) -> Unit,
-    commandsAllowed: Boolean,
-    modifier: Modifier = Modifier
+    onTbrChipClick: () -> Unit,
+    commandsAllowed: Boolean
 ) {
     Row(
-        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (runningModeText.isNotEmpty()) {
@@ -154,24 +143,11 @@ fun OverviewPrimaryChips(
             onClick = { onNavigate(NavigationRequest.Element(ElementType.PROFILE_MANAGEMENT)) },
             sceneManaged = profileSceneManaged,
             isNoProfile = profileName.isEmpty(),
+            // Stays clickable even on an unpaired client: profile management opens read-only there,
+            // so this is a view affordance, not a command one (unlike the running-mode / TT chips).
             modifier = Modifier.weight(1f)
         )
     }
-}
-
-@Composable
-private fun OverviewSecondaryChips(
-    tempTargetText: String,
-    tempTargetState: TempTargetChipState,
-    tempTargetProgress: Float,
-    tempTargetReason: TT.Reason?,
-    tempTargetSceneManaged: Boolean,
-    tbrState: TbrState,
-    tbrText: String,
-    onNavigate: (NavigationRequest) -> Unit,
-    onTbrChipClick: () -> Unit,
-    commandsAllowed: Boolean
-) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AapsSpacing.small)
@@ -182,7 +158,7 @@ private fun OverviewSecondaryChips(
                 state = tempTargetState,
                 progress = tempTargetProgress,
                 reason = tempTargetReason,
-                modifier = Modifier.weight(0.6f),
+                modifier = Modifier.weight(1f),
                 onClick = { onNavigate(NavigationRequest.Element(ElementType.TEMP_TARGET_MANAGEMENT)) },
                 sceneManaged = tempTargetSceneManaged,
                 enabled = commandsAllowed && LocalClientRole.current.allows(ElementType.TEMP_TARGET_MANAGEMENT.role)
@@ -190,9 +166,10 @@ private fun OverviewSecondaryChips(
         }
         TbrChip(
             state = tbrState,
-            valueText = tbrText,
-            modifier = if (tempTargetText.isNotEmpty()) Modifier.weight(0.4f) else Modifier,
+            text = tbrText,
+            progress = tbrProgress,
             onClick = onTbrChipClick
         )
     }
 }
+

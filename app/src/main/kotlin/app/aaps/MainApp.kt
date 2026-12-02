@@ -1,6 +1,7 @@
 package app.aaps
 
 import android.app.Application
+import android.app.LocaleManager
 import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.Intent
@@ -12,6 +13,7 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.LocaleList
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
 import app.aaps.plugins.aps.openAPSSMB.PhoneMovementDetector
@@ -25,6 +27,7 @@ import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.PLUGIN_SETTLE_WAIT
 import app.aaps.core.interfaces.db.VacuumResult
 import app.aaps.core.interfaces.db.observeChanges
 import app.aaps.core.interfaces.di.MetroMemberInjector
@@ -32,6 +35,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationAction
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
+import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.rx.events.EventAppInitialized
 import app.aaps.core.interfaces.tempTargets.toJson
 import app.aaps.core.keys.BooleanKey
@@ -41,7 +45,7 @@ import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.MetroViewModelFactoryOwner
-import app.aaps.core.ui.locale.LocaleHelper
+import app.aaps.core.utils.gitRemoteShort
 import app.aaps.database.di.DatabaseConfig
 import app.aaps.di.ExternalOptionsOverride
 import app.aaps.di.GeneratedStringOwners
@@ -57,11 +61,16 @@ import app.aaps.implementation.receivers.ChargingStateReceiver
 import app.aaps.implementation.receivers.KeepAliveWorker
 import app.aaps.implementation.receivers.NetworkChangeReceiver
 import app.aaps.implementation.receivers.TimeDateOrTZChangeReceiver
+import app.aaps.settingsstore.AndroidStorage
+import app.aaps.settingsstore.IdleWorkerFactory
+import app.aaps.settingsstore.SettingsUnreadableNotification
 import app.aaps.utils.configureLeakCanary
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigValue
 import com.google.firebase.remoteconfig.remoteConfig
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import io.reactivex.rxjava3.exceptions.UndeliverableException
@@ -70,6 +79,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
@@ -84,6 +97,7 @@ import kotlin.reflect.KMutableProperty
 import kotlin.reflect.full.declaredMemberProperties
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import android.content.res.Configuration as ResourcesConfiguration
 import app.aaps.core.interfaces.R as InterfacesR
 import app.aaps.core.ui.R as CoreUiR
 
@@ -91,45 +105,55 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
 
     companion object {
 
-        /**
-         * How long start up waits for the plugins to finish starting before carrying on regardless.
-         * Matches `ConfigBuilderImpl.PLUGIN_SETTLE_WAIT`, which bounds the same wait on the import path -
-         * the two start paths should behave the same, which is the whole point of waiting here at all.
-         */
-        private val PLUGIN_START_WAIT = 30.seconds
     }
 
-    override fun injectMembers(target: Any): Boolean = metroGraphs.injectMembers(target)
+    private val isLibre2Process: Boolean
+        get() = Application.getProcessName() == packageName + ":libre2"
+
+    // When the settings cannot be opened, ComposeMainActivity only hands over to SettingsUnreadableActivity and
+    // finishes. Filling its fields would build some 40 objects - plugins, the command queue - for nothing,
+    // and on settings that are not the user's.
+    override fun injectMembers(target: Any): Boolean =
+        if (isLibre2Process) false
+        else if (AndroidStorage.failure != null && target is ComposeMainActivity) true
+        else metroGraphs.injectMembers(target)
 
     override val metroViewModelFactory: MetroViewModelFactory get() = metroGraphs.viewModelFactory
 
     /**
      * `by lazy` so nothing is resolved before `onCreate` runs - the graph reaches Android services, and
      * an Application field initialiser runs before the framework is ready for that.
-     * The last two arguments are the only things an instrumented test does differently; see
-     * `AppRootGraph.Factory`. Production wants the real database and no forced options.
+     * The last three arguments are the only things an instrumented test does differently; see
+     * `AppRootGraph.Factory`. Production wants the real database, no forced options and new emulated pumps.
      */
     private val metroGraphs by lazy {
+        check(!isLibre2Process) { "The sensor process must not initialize pumps or the APS database" }
         MetroGraphs(
             context = this,
             memberInjector = this,
             databaseConfig = DatabaseConfig.PRODUCTION,
-            externalOptionsOverride = ExternalOptionsOverride.NONE
+            externalOptionsOverride = ExternalOptionsOverride.NONE,
+            pumpEmulators = PumpEmulators()
         )
     }
     // WorkManager on-demand initialization. `MetroWorkerFactory` builds every worker in the app; what
     // it does not know returns null and falls back to WorkManager's default reflective factory, which
     // is what builds WorkManager's own internal workers. The default androidx.startup
     // WorkManagerInitializer is removed in AndroidManifest.xml so this config wins.
+    // While the settings cannot be opened, the app's jobs do nothing (see IdleWorkerFactory).
     override val workManagerConfiguration: Configuration
-        get() = Configuration.Builder()
-            .setWorkerFactory(MetroWorkerFactory(metroGraphs))
+        get() = if (isLibre2Process) Configuration.Builder().build()
+        else Configuration.Builder()
+            .setWorkerFactory(
+                if (AndroidStorage.failure == null) MetroWorkerFactory(metroGraphs)
+                else IdleWorkerFactory { metroGraphs.workerCreators().keys }
+            )
             .build()
 
     private val pluginStore get() = metroGraphs.pluginStore
     private val aapsLogger get() = metroGraphs.aapsLogger
     private val versionCheckersUtils get() = metroGraphs.versionCheckerUtils
-    private val sp get() = metroGraphs.sp
+    private val sp get() = metroGraphs.keyValueStore
     private val preferences get() = metroGraphs.preferences
     private val config get() = metroGraphs.config
     private val configBuilder get() = metroGraphs.configBuilder
@@ -170,6 +194,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
     private val snackbarNotificationFallback get() = metroGraphs.snackbarNotificationFallback
     private val eatReminder get() = metroGraphs.eatReminder
     private val appScope get() = metroGraphs.applicationScope
+    private val uiRestart get() = metroGraphs.uiRestart
 
     /** The rules; the two fields below are what this app's start-up sequence carries between its steps. */
     private val insulinMigration get() = InsulinMigration(aapsLogger, hardLimits, rh)
@@ -183,13 +208,14 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
      * The DIA each v3 profile was using, with the raw keys those values came from still in the old store.
      *
      * `doMigrations` used to remove those keys as it read them, which put the only copy of the DIA values
-     * in a field, in memory. `dataMigrations` is the only consumer and runs much later, after
+     * in a field, in memory. `dataMigrations` is the only consumer, and it used to run much later, after
      * `vacuumDatabaseIfDue` (which documents that it can take the process down below the JVM, where no
      * `catch` reaches) and after the plugins start. A death anywhere in that gap lost the DIA values for
      * good: the next start finds no keys and stamps the old records with a guess instead. That is wrong IOB
      * on historical records and it is one-way - the sentinel is consumed and those rows are never revisited.
      *
-     * So they are removed only once the value they carry is safely in the insulin list.
+     * It now runs right after `doMigrations`, so the gap is short, but there still is one. So they are
+     * removed only once the value they carry is safely in the insulin list.
      */
     private var profileDia: ProfileDiaHarvest = ProfileDiaHarvest(emptyMap(), emptyList())
 
@@ -199,9 +225,20 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
 
     override fun onCreate() {
         super.onCreate()
+        if (isLibre2Process) return
 
+        // The settings first: everything below reads them. Opened here on purpose, not on first use, so a
+        // store that cannot be read is found at once and handled in one place.
+        val storage = AndroidStorage.open(this)
+        storage.failure?.let { failure ->
+            startWithoutSettings(failure, storage.notes)
+            return
+        }
         GeneratedStringOwners.registerAll()
         resourceHelperImpl.start()
+        // As early as possible, so the first screen is already in it
+        applyAppLanguage()
+        appLocales = resources.configuration.locales
         // Applies the analytics opt-out. Must come before configureLeakCanary below, which reports
         // through fabricPrivacy.
         fabricPrivacyImpl.start()
@@ -214,6 +251,10 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
 
         // Here should be everything injected
         aapsLogger.debug("onCreate")
+        storage.notes.forEach { aapsLogger.info(LTag.CORE, it) }
+        AndroidStorage.onSaveFailure = { aapsLogger.error(LTag.CORE, "Settings could not be saved, the next change tries again: ${it.message}") }
+        // Left by an earlier start whose settings could not be opened.
+        SettingsUnreadableNotification.cancel(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(processLifecycleListener)
 
         // Background fallback for EventShowSnackbar: when no GlobalSnackbarHost is collecting,
@@ -250,20 +291,29 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                 // the difference between a right and a stale profile when something was.
                 profileRepository.reset()
 
+                // Data migrations (DB I/O). Before the plugins, and that is the point: NSClient syncs as
+                // soon as it starts, and a record from Nightscout that has no insulin gets the running
+                // insulin. Until the records below are stamped that is the v33 sentinel, so they got the 8 h
+                // default instead, for good (#5625). It needs only the database, the old preferences and the
+                // insulin list. Before the VACUUM too, so it defragments what this changed.
+                dataMigrations()
+
                 // Defragment the DB while it is quiescent: plugins, loop, sync and UI all start
                 // later, so the (memory heavy) VACUUM has the DB to itself. Runs at most monthly.
                 vacuumDatabaseIfDue()
 
                 // Register and initialize plugins
                 config.updateInitProgress(getString(R.string.initializing_plugins))
+                fabricPrivacy.logMessage("Registering plugins")
                 pluginStore.plugins = plugins
                 // Wait for the plugins to actually start, not just to be marked enabled. initialize()
                 // only schedules onStart, and everything below reads plugin state - the reconciler asks
                 // for the active pump on the next line. Bounded for the same reason applyConfiguration
                 // bounds it: a driver whose onStart will not settle must not hold up start up for ever.
                 val started = configBuilder.initialize()
-                if (withTimeoutOrNull(PLUGIN_START_WAIT) { started.joinAll() } == null)
-                    aapsLogger.warn(LTag.CORE, "Plugins did not finish starting within $PLUGIN_START_WAIT")
+                if (withTimeoutOrNull(PLUGIN_SETTLE_WAIT) { started.joinAll() } == null)
+                    aapsLogger.warn(LTag.CORE, "Plugins did not finish starting within $PLUGIN_SETTLE_WAIT")
+                fabricPrivacy.logMessage("Plugins initialized")
 
                 // Running-mode reconciler + expiry scheduler. Start after plugins are registered:
                 // the reconciler's startup-drift check reads the active pump, which requires
@@ -281,16 +331,31 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                 // Master only (gated internally).
                 eatReminder.restore()
 
-                // Data migrations (DB I/O)
-                dataMigrations()
-
                 config.updateInitProgress(getString(R.string.initializing))
                 doInit()
             } catch (e: Exception) {
                 aapsLogger.error(LTag.CORE, "Fatal initialization error", e)
-                config.initFailed(e.message ?: "Unknown error")
+                fabricPrivacy.logException(e)
+                config.initFailed("${e::class.simpleName}: ${e.message ?: "no details"}")
             }
         }
+    }
+
+    /**
+     * The settings could not be opened ([AndroidStorage] says why), so AAPS does not start: no plugins, so no
+     * loop, and nothing written to the database. The app runs on an empty store that lives in memory only,
+     * which keeps its parts from crashing without writing over the unreadable file. An ongoing notification
+     * says so, and SettingsUnreadableActivity shows the way out.
+     */
+    private fun startWithoutSettings(failure: Exception, notes: List<String>) {
+        GeneratedStringOwners.registerAll()
+        // The user's answer about analytics and crash reports is in the settings that cannot be read, so it
+        // is "no" now - in memory only, like everything else.
+        sp.putBoolean(BooleanKey.MaintenanceEnableFabric.key, false)
+        fabricPrivacyImpl.start()
+        notes.forEach { aapsLogger.info(LTag.CORE, it) }
+        aapsLogger.error(LTag.CORE, "The settings cannot be opened, so AAPS does not start", failure)
+        SettingsUnreadableNotification.show(this, metroGraphs.iconsProvider.getNotificationIcon())
     }
 
     // Perform a full VACUUM at most once a month. VACUUM defragments the DB file and reclaims
@@ -366,11 +431,67 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         }
     }
 
+    /**
+     * Gives Android the language picked in AAPS as this app's language (Android 13 and newer). Android then shows
+     * the whole app in it - every screen, the notifications, the widget - and keeps the default locale on it, so
+     * numbers and dates are formatted in it too.
+     *
+     * AAPS used to move the default locale itself. Android sets the default locale back from the app's resources
+     * on many configuration updates, often without calling [onConfigurationChanged], so a Czech AAPS on an English
+     * phone showed "4.5" instead of "4,5" after its alarm screen had been shown.
+     *
+     * Android 12 has no app languages: there AAPS follows the phone's language, and the setting is hidden. Simple
+     * mode follows the phone too. Nothing is sent when Android has this language already.
+     */
+    private fun applyAppLanguage() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val tag = appLanguageTag(preferences.get(StringKey.GeneralLanguage), preferences.get(BooleanKey.GeneralSimpleMode))
+        val wanted = tag?.let { LocaleList.forLanguageTags(it) } ?: LocaleList.getEmptyLocaleList()
+        val localeManager = getSystemService(LocaleManager::class.java)
+        if (localeManager.applicationLocales == wanted) return
+        aapsLogger.debug(LTag.CORE, "App language: ${tag ?: "the phone's"}")
+        localeManager.applicationLocales = wanted
+    }
+
+    /** A change of the AAPS language or of Simple mode goes to Android. What follows is in [onConfigurationChanged]. */
+    private fun followLanguage() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        appScope.launch {
+            merge(preferences.observe(StringKey.GeneralLanguage), preferences.observe(BooleanKey.GeneralSimpleMode))
+                .map { appLanguageTag(preferences.get(StringKey.GeneralLanguage), preferences.get(BooleanKey.GeneralSimpleMode)) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { applyAppLanguage() }
+        }
+    }
+
+    /** The app's language as Android applies it, to notice a change. Null until the app has started. */
+    private var appLocales: LocaleList? = null
+
+    /**
+     * The app's language changed: the one picked in AAPS ([applyAppLanguage]), or the phone's while AAPS follows it.
+     * Android recreates the screens itself, but text built before - in the overview cache and in the view models -
+     * is in the old language. So the screens are rebuilt through `UiRestart`, as iOS and the desktop do, and the home
+     * screen widget draws again; it would otherwise wait up to a minute.
+     *
+     * Here and not where the language is picked: Android delivers the new language a moment later, and text read
+     * before that would still come out in the old one.
+     */
+    override fun onConfigurationChanged(newConfig: ResourcesConfiguration) {
+        super.onConfigurationChanged(newConfig)
+        val previous = appLocales ?: return
+        if (newConfig.locales == previous) return
+        appLocales = newConfig.locales
+        aapsLogger.debug(LTag.CORE, "App language changed to ${newConfig.locales.toLanguageTags()}")
+        uiRestart.request()
+        widgetUpdater.update("LanguageChanged")
+    }
+
     private suspend fun doInit() {
         aapsLogger.debug("doInit")
         RxDogTag.install()
         setRxErrorHandler()
-        LocaleHelper.update(this@MainApp)
+        followLanguage()
 
         var gitRemote: String? = config.REMOTE
         var commitHash: String? = BuildConfig.HEAD
@@ -453,15 +574,9 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         aapsLogger.debug("doInit end")
     }
 
-    /** The build this is, in short form - "github:owner/repo". */
-    private val gitRemoteShort: String
-        get() = config.REMOTE.lowercase(Locale.getDefault())
-            .replace("https://", "")
-            .replace("http://", "")
-            .replace(".git", "")
-            .replace(".com/", ":")
-            .replace(".org/", ":")
-            .replace(".net/", ":")
+    /** The build this is, in short form - "github:owner/repo". Shared with iOS, which sends the same key. */
+    private val remoteShort: String
+        get() = gitRemoteShort(config.REMOTE)
 
     /**
      * Which build is running. All of it is known from BuildConfig before anything starts, so it is set as
@@ -473,7 +588,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
             setCustomKey("Version", config.VERSION_NAME)
             setCustomKey("BuildType", config.BUILD_TYPE)
             setCustomKey("BuildFlavor", config.FLAVOR)
-            setCustomKey("Remote", gitRemoteShort)
+            setCustomKey("Remote", remoteShort)
             setCustomKey("Committed", config.COMMITTED)
         }
     }
@@ -485,7 +600,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         fabricPrivacy.setUserProperty("Language", preferences.getIfExists(StringKey.GeneralLanguage) ?: Locale.getDefault().language)
         fabricPrivacy.setUserProperty("Version", config.VERSION_NAME)
         fabricPrivacy.setUserProperty("HEAD", BuildConfig.BUILDVERSION)
-        fabricPrivacy.setUserProperty("Remote", gitRemoteShort)
+        fabricPrivacy.setUserProperty("Remote", remoteShort)
         val hashes: List<String> = signatureVerifierPlugin.shortHashes()
         if (hashes.isNotEmpty()) fabricPrivacy.setUserProperty("Hash", hashes[0])
         activePlugin.activePumpInternal.let { fabricPrivacy.setUserProperty("Pump", it::class.java.simpleName) }
@@ -696,6 +811,15 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         // The record, not profileFunction.getProfile(): this runs before app init completes, and no profile
         // is handed out until then. getRunningOrRequestedICfg() rejects an unusable iCfg, so a running row
         // that still carries the sentinel falls through instead of writing the sentinel back over itself.
+        //
+        // First the rows that kept their own DIA but lost the peak: what a 3.x AAPSClient stored for every
+        // profile switch it got from Nightscout. Each keeps its DIA and gets the peak of the v3 insulin
+        // selection. Before the plan, so that the running record is a whole insulin again and answers it -
+        // on a client it is the only answer, because a client has no local profile to harvest (#5625).
+        val missingPeak = insulinMigration.insulinForMissingPeak(legacyInsulin)
+        val filledPs = repository.fillMissingProfileSwitchInsulinPeak(missingPeak.nickname, missingPeak.peakTime)
+        val filledEps = repository.fillMissingEffectiveProfileSwitchInsulinPeak(missingPeak.nickname, missingPeak.peakTime)
+
         val plan = insulinMigration.plan(
             recordICfg = profileFunction.getRunningOrRequestedICfg(),
             legacy = legacyInsulin,
@@ -710,8 +834,12 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         // no records to stamp all look the same from here. So that plan is used for the stamping below -
         // which then changes nothing - and the catalogue is left alone, because the default already in it
         // is just as good and a second invented insulin beside the first is not.
+        //
+        // A client is the other exception. Its list is the master's: InsulinConfiguration syncs both ways, so
+        // seeding it here sent the client's own result to the master's list. The client takes the list from
+        // the master, and only its records are stamped.
         val runningICfg =
-            if (plan.source == InsulinMigrationPlan.Source.NO_LEGACY_DATA) plan.iCfg
+            if (plan.source == InsulinMigrationPlan.Source.NO_LEGACY_DATA || config.AAPSCLIENT) plan.iCfg
             else localInsulinManager.seedFromMigration(plan.iCfg)
 
         // The DIA these keys carry is now in the insulin list, so the old copies can go. This is the
@@ -734,7 +862,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         config.updateInitProgress(rh.gs(R.string.migrating_boluses))
         val migratedBoluses = repository.bulkMigrateBolusInsulinConfig(label, end, peak, conc)
 
-        val totalMigrated = migratedPs + migratedEps + migratedBoluses
+        val totalMigrated = filledPs + filledEps + migratedPs + migratedEps + migratedBoluses
         if (totalMigrated > 0) {
             // Part of the value was invented, and records really were stamped with it, so say so. The count
             // is what makes this quiet on an install with nothing to migrate - a fresh one above all, which
@@ -832,6 +960,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                 .addOnCompleteListener { task ->
                     if (task.isSuccessful) {
                         aapsLogger.debug("RemoteConfig received successfully")
+                        val remote = remoteVersionDefinitions(firebaseRemoteConfig.getValue("defs")) ?: return@addOnCompleteListener
                         @Suppress("UNCHECKED_CAST")
                         (versionCheckersUtils::class.declaredMemberProperties.find { it.name == "definition" } as KMutableProperty<Any>?)
                             ?.let {
@@ -841,7 +970,6 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                                 // fetch actually succeeded - which needs network and Play Services, so no test or
                                 // CI build ever reached it. Keep the two types here in step by hand.
                                 val current = it.getter.call(versionCheckersUtils) as JsonObject
-                                val remote = Json.parseToJsonElement(firebaseRemoteConfig.getString("defs")).jsonObject
                                 // Plus on the maps is a shallow merge with the remote keys winning.
                                 it.setter.call(versionCheckersUtils, JsonObject(current + remote))
                             }
@@ -850,7 +978,33 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         }
     }
 
+    /**
+     * The version definitions from the remote config, or null to keep the ones built into the app.
+     *
+     * A fetch can succeed with no value for `defs`, and then `getString` gives "". Parsing that threw and crashed the app
+     * on every start (Crashlytics, 2026-11, an emulator build; why it got no value is not known, the template has a
+     * default value). A value that is no JSON object, after a typo in the console, would crash every app at once, so it
+     * is refused the same way.
+     */
+    private fun remoteVersionDefinitions(defs: FirebaseRemoteConfigValue): JsonObject? {
+        if (defs.source == FirebaseRemoteConfig.VALUE_SOURCE_STATIC) {
+            aapsLogger.error("RemoteConfig has no version definitions, keeping the built-in ones")
+            return null
+        }
+        return try {
+            Json.parseToJsonElement(defs.asString()).jsonObject
+        } catch (e: IllegalArgumentException) {
+            // Also SerializationException, which is an IllegalArgumentException.
+            aapsLogger.error("RemoteConfig version definitions are not a JSON object, keeping the built-in ones", e)
+            null
+        }
+    }
+
     override fun onTerminate() {
+        if (isLibre2Process) {
+            super.onTerminate()
+            return
+        }
         aapsLogger.debug(LTag.CORE, "onTerminate")
         handler.removeCallbacksAndMessages(null)
         handler.looper.quitSafely()

@@ -48,8 +48,8 @@ class RawPreferenceStoreScanTest {
     private val allowed: Map<String, String> = mapOf(
         // --- It IS the store ---
         "shared/impl/src/androidMain/kotlin/app/aaps/shared/impl/sharedPreferences/SPImpl.kt" to "the Android store implementation",
-        "desktop/shell/src/main/kotlin/app/aaps/desktop/shell/prefs/DesktopSp.kt" to "the desktop store implementation",
-        "ios/shell/src/iosMain/kotlin/app/aaps/ios/shell/prefs/IosSp.kt" to "the iOS store implementation",
+        "shared/impl/src/commonMain/kotlin/app/aaps/shared/impl/sharedPreferences/EncryptedKeyValueStore.kt" to "the encrypted store implementation (phone, desktop and iOS)",
+        "app/src/main/kotlin/app/aaps/settingsstore/AndroidStorage.kt" to "opens the phone's store, before the graph that hands it out exists",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/sharedPreferences/PreferencesImpl.kt" to "Preferences itself, which is what everything else is supposed to use",
         "shared/tests/src/androidMain/kotlin/app/aaps/shared/tests/SharedPreferencesMock.kt" to "the test double for the store; it lives in a main source set so tests in other modules can use it",
 
@@ -89,13 +89,21 @@ class RawPreferenceStoreScanTest {
         "implementation/src/jvmMain/kotlin/app/aaps/implementation/maintenance/cloud/DesktopGoogleDriveProvider.kt" to "cloud export, desktop part",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/cloud/GoogleTokens.kt" to "holds the cloud token store the providers above use",
 
+        // --- The fork's own stores, below the key registry ---
+        "app/src/main/kotlin/app/aaps/implementations/ConfigImpl.kt" to
+            "reads the engineering flag straight from the store: Preferences.get consults isEngineeringMode, so the accessor would recurse",
+        "plugins/period-calendar/src/androidMain/kotlin/app/aaps/plugins/periodcalendar/services/CycleCounterService.kt" to
+            "cycle tracking keeps its own names, outside the registered keys",
+        "plugins/period-calendar/src/androidMain/kotlin/app/aaps/plugins/periodcalendar/services/CycleNotificationService.kt" to
+            "cycle notification switches, same as the service above",
+        "plugins/source/src/androidMain/kotlin/app/aaps/plugins/source/libre2/Libre2ConnectionOptions.kt" to
+            "Libre 2 link options live in their own file, outside the registered keys",
+
         // --- Runs before DI exists ---
         "implementation/src/androidMain/kotlin/app/aaps/implementation/utils/fabric/FabricPrivacyImpl.kt" to "reads before the graph is built (DI cycle)",
         "implementation/src/iosMain/kotlin/app/aaps/implementation/utils/fabric/FabricPrivacyImpl.kt" to "same, on iOS",
-        "core/ui/src/androidMain/kotlin/app/aaps/core/ui/locale/LocaleHelper.kt" to "reads the language before DI exists",
 
         // --- Wiring, which hands the store to the things above ---
-        "app/src/main/kotlin/app/aaps/di/metro/AppAndroidBindings.kt" to "DI wiring",
         "app/src/main/kotlin/app/aaps/di/metro/AppRootGraph.kt" to "DI wiring",
         "app/src/main/kotlin/app/aaps/di/metro/MetroGraphs.kt" to "DI wiring",
         "app/src/main/kotlin/app/aaps/di/metro/SharedImplBindings.kt" to "DI wiring",
@@ -144,7 +152,7 @@ class RawPreferenceStoreScanTest {
 
     /** Production Kotlin, excluding tests, build output, and `wear` - which has its own store. */
     private fun scan(): List<String> {
-        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest", "/wear/")
+        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest", "/wear/", "/_disabled/", "/desktop/shell/bin/")
         val root = repoRoot()
         val files = root.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
@@ -189,7 +197,7 @@ class RawPreferenceStoreScanTest {
     }
 
     private fun repoRoot(): File {
-        var dir: File? = File(System.getProperty("user.dir"))
+        var dir: File? = File(System.getProperty("user.dir")!!)
         while (dir != null && !File(dir, "settings.gradle").exists() && !File(dir, "settings.gradle.kts").exists()) dir = dir.parentFile
         return checkNotNull(dir) { "Could not find the repository root above ${System.getProperty("user.dir")}" }
     }

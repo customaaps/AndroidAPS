@@ -75,6 +75,7 @@ enum class ExternalOptions(val filename: String) {
     EMULATE_DANA_R_KOREAN("emulate_dana_r_korean"),
     EMULATE_DANA_R_V2("emulate_dana_r_v2"),
     EMULATE_CARELEVO("emulate_carelevo"),
+    EMULATE_DIACONN("emulate_diaconn"),
     // Critical tier — the driver resolves these to a WARNING-severity cause and auto-discards the patch.
     EMULATE_CARELEVO_LOW_BATTERY("emulate_carelevo_low_battery"),
     EMULATE_CARELEVO_OCCLUSION("emulate_carelevo_occlusion"),
@@ -129,6 +130,13 @@ interface Config {
      * without a default: a new shell has to say what it is rather than inherit someone else's answer.
      */
     val platform: AppPlatform
+
+    /**
+     * Whether AAPS can be shown in a language of its own, other than the phone's. Android gives apps their own
+     * language from Android 13 on; on Android 12 AAPS follows the phone, and the language setting is hidden.
+     * True where the app sets its text language itself (iOS, desktop).
+     */
+    val supportsAppLanguage: Boolean get() = true
     val APPLICATION_ID: String
     val DEBUG: Boolean
     val currentDeviceModelString: String

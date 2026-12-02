@@ -8,10 +8,8 @@ import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.IobCobCalculator
-import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.overview.SensitivityOverview
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
-import app.aaps.core.interfaces.periodcalendar.PeriodCalendar
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventShowDialog
@@ -27,7 +25,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -37,7 +34,6 @@ import kotlinx.coroutines.launch
 class ChipsViewModel(
     @Assisted cache: OverviewDataCache,
     private val iobCobCalculator: IobCobCalculator,
-    private val activePlugin: ActivePlugin,
     private val loop: Loop,
     private val config: Config,
     private val persistenceLayer: PersistenceLayer,
@@ -99,28 +95,6 @@ class ChipsViewModel(
         initialValue = CobUiState()
     )
 
-    val cycleUiState: StateFlow<CycleChipUiState> = iobCobTicker.map { buildCycleUiState() }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = CycleChipUiState()
-    )
-
-    private fun buildCycleUiState(): CycleChipUiState {
-        val plugin = activePlugin.getSpecificPluginsListByInterface(PeriodCalendar::class)
-            .firstOrNull { it.isEnabled() }
-            ?.let { it as? PeriodCalendar }
-            ?: return CycleChipUiState()
-        val dayText = plugin.getCycleDayText()
-        if (dayText.isBlank() || dayText == "--") return CycleChipUiState()
-        return CycleChipUiState(
-            visible = true,
-            dayText = dayText,
-            phaseLabel = plugin.getCurrentPhaseLabel(),
-            colorHex = plugin.getCurrentPhaseColorHex(),
-            pluginClassName = (plugin as? app.aaps.core.interfaces.plugin.PluginBase)?.let { it::class.simpleName }.orEmpty()
-        )
-    }
-
     // The IOB graph is published before the loop runs in the same calculation chain, so on its
     // own it would show the previous loop's ratio and variable ISF. Predictions are published
     // right after the loop ran on the master, and right after a device status came in on a
@@ -144,10 +118,7 @@ class ChipsViewModel(
             dialogText = data.lines.joinToString("\n"),
             ratio = data.ratio,
             isEnabled = data.isEnabled,
-            hasData = data.hasData,
-            profileIsf = data.profileIsf,
-            crFrom = data.crFrom,
-            crTo = data.crTo
+            hasData = data.hasData
         )
     }
 
@@ -172,11 +143,3 @@ class ChipsViewModel(
         }
     }
 }
-
-data class CycleChipUiState(
-    val visible: Boolean = false,
-    val dayText: String = "",
-    val phaseLabel: String? = null,
-    val colorHex: String? = null,
-    val pluginClassName: String = ""
-)

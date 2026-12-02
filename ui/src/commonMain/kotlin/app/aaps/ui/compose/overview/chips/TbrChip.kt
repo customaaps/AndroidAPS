@@ -1,23 +1,20 @@
 package app.aaps.ui.compose.overview.chips
 
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -48,10 +45,14 @@ fun TbrChip(
     state: TbrState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    valueText: String = ""
+    /** The TBR as a share of the profile basal, e.g. "140%". Empty with no TBR: then only the icon. */
+    text: String = "",
+    /** Share of the TBR's time that has passed, 0 with no end, see chipShade */
+    progress: Float = 0f
 ) {
     val iconColor = AapsTheme.elementColors.tempBasal
-    val containerColor = iconColor.copy(alpha = 0.2f)
+    // A shade for the time passed while a temp basal runs, see chipShade. The percent makes
+    // the chip wide enough for the shade to show the time left
     val haptic = LocalHapticFeedback.current
 
     // Disable the clickable Surface's 48dp minimum interactive size so this content-width chip
@@ -61,37 +62,35 @@ fun TbrChip(
         // Whether a temp basal is running, and which way it goes, was carried ONLY by which of the
         // three icons was drawn - this chip has no text at all. So it announced "Temp basal" in
         // every state and a blind user could not tell a running temp basal from none.
-        val description = stringResource(state.toDescription())
-        val tbrState = when {
-            valueText.isEmpty() || valueText == "—" -> description
-            state == TbrState.NONE -> valueText // a confirmed 100% temp can use the flat icon
-            else -> "$description, $valueText"
-        }
+        val tbrState = stringResource(state.toDescription())
         Surface(
             onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() },
             shape = RoundedCornerShape(AapsSpacing.chipCornerRadius),
-            color = containerColor,
+            color = Color.Transparent,
             modifier = modifier
                 .height(AapsSpacing.chipHeight * LocalAapsScale.current)
                 .semantics { stateDescription = tbrState }
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.padding(horizontal = if (valueText.isEmpty()) AapsSpacing.medium else 4.dp)
+                modifier = Modifier
+                    .chipShade(progress)
+                    .padding(horizontal = AapsSpacing.medium)
             ) {
                 Icon(
                     imageVector = state.toIcon(),
                     contentDescription = stringResourceOrNull(ElementType.TEMP_BASAL.label()),
                     tint = iconColor,
-                    modifier = Modifier.size(if (valueText.isEmpty()) AapsSpacing.chipIconSize else 20.dp)
+                    modifier = Modifier.size(AapsSpacing.chipIconSize)
                 )
-                if (valueText.isNotEmpty()) {
-                    BasicText(text = valueText, modifier = Modifier.weight(1f, fill = false),
-                        style = MaterialTheme.typography.bodyMedium.copy(color = iconColor),
-                        maxLines = 1, softWrap = false,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp,
-                            maxFontSize = MaterialTheme.typography.bodyMedium.fontSize, stepSize = 1.sp))
+                if (text.isNotEmpty()) {
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = AapsSpacing.small)
+                    )
                 }
             }
         }

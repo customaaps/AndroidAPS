@@ -44,8 +44,9 @@ import app.aaps.ui.compose.scenes.ActiveSceneBanner
 /**
  * Tablet variant of the overview screen.
  *
- * Differs from [OverviewScreenSplit] (phone landscape) by a larger [LargeClock] that carries the age
- * of the BG reading, so the BG circle leaves its own age line out. Both put the clock above the chips.
+ * Differs from [OverviewScreenSplit] (phone landscape) by a [LargeClock] above the chips, which carries
+ * the age of the BG reading, so the BG circle leaves its own age line out. At night a tablet is a clock
+ * and BG display. The split layout has no large clock: it is lower than 600 dp.
  */
 @Composable
 fun OverviewScreenTablet(
@@ -65,6 +66,7 @@ fun OverviewScreenTablet(
     runningModeSceneManaged: Boolean = false,
     tbrState: TbrState,
     tbrText: String = "",
+    tbrProgress: Float = 0f,
     smbEnabled: Boolean,
     isSimpleMode: Boolean,
     graphViewModel: GraphViewModel,
@@ -95,7 +97,6 @@ fun OverviewScreenTablet(
     val sensitivityUiState by chipsViewModel.sensitivityUiState.collectAsStateWithLifecycle()
     val iobUiState by chipsViewModel.iobUiState.collectAsStateWithLifecycle()
     val cobUiState by chipsViewModel.cobUiState.collectAsStateWithLifecycle()
-    val cycleUiState by chipsViewModel.cycleUiState.collectAsStateWithLifecycle()
     val statusState by statusViewModel.uiState.collectAsStateWithLifecycle()
 
     var statusExpanded by rememberSaveable { mutableStateOf(true) }
@@ -140,7 +141,6 @@ fun OverviewScreenTablet(
                         BgInfoSection(
                             bgInfo = bgInfoState.bgInfo,
                             timeAgoText = bgInfoState.timeAgoText,
-                            compactTimeAgoText = compactBgAgeText(bgInfoState.ageSeconds),
                             showTimeAgo = false
                         )
                     }
@@ -172,11 +172,11 @@ fun OverviewScreenTablet(
                             tempTargetReason = tempTargetReason,
                             tempTargetSceneManaged = tempTargetSceneManaged,
                             tbrState = tbrState,
-            tbrText = tbrText,
+                            tbrText = tbrText,
+                            tbrProgress = tbrProgress,
                             iobUiState = iobUiState,
                             cobUiState = cobUiState,
                             sensitivityUiState = sensitivityUiState,
-                            cycleUiState = cycleUiState,
                             onNavigate = onNavigate,
                             onTbrChipClick = onTbrChipClick,
                             onIobChipClick = onIobChipClick,
@@ -185,21 +185,7 @@ fun OverviewScreenTablet(
                     }
                 }
 
-                OverviewStatusSection(
-                    sensitivity = sensitivityUiState,
-            sensorStatus = statusState.sensorStatus,
-                    insulinStatus = statusState.insulinStatus,
-                    cannulaStatus = statusState.cannulaStatus,
-                    batteryStatus = statusState.batteryStatus,
-                    showFill = statusState.showFill,
-                    showPumpBatteryChange = statusState.showPumpBatteryChange,
-                    commandsAllowed = commandsAllowed,
-                    onNavigate = onNavigate,
-                    statusLightsDef = statusLightsDef,
-                    expanded = statusExpanded,
-                    onExpandedChange = { statusExpanded = it }
-                )
-
+                // On a client, the client status card comes before the status lights
                 if (config.AAPSCLIENT) {
                     val nsClientStatus by graphViewModel.nsClientStatusFlow.collectAsStateWithLifecycle()
                     val flavorTint = when {
@@ -212,6 +198,20 @@ fun OverviewScreenTablet(
                         flavorTint = flavorTint
                     )
                 }
+
+                OverviewStatusSection(
+                    sensorStatus = statusState.sensorStatus,
+                    insulinStatus = statusState.insulinStatus,
+                    cannulaStatus = statusState.cannulaStatus,
+                    batteryStatus = statusState.batteryStatus,
+                    showFill = statusState.showFill,
+                    showPumpBatteryChange = statusState.showPumpBatteryChange,
+                    commandsAllowed = commandsAllowed,
+                    onNavigate = onNavigate,
+                    statusLightsDef = statusLightsDef,
+                    expanded = statusExpanded,
+                    onExpandedChange = { statusExpanded = it }
+                )
                 // The QuickLaunch toolbar is centred over both columns, so this one needs space at its end too,
                 // like the graphs column has
                 Spacer(Modifier.height(AapsSpacing.fabClearance + overlaidBarsHeight))

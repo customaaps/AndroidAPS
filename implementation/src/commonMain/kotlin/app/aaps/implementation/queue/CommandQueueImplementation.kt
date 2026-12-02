@@ -19,6 +19,7 @@ import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -48,10 +49,12 @@ import app.aaps.core.interfaces.rx.events.EventMobileToWear
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.smsCommunicator.SmsCommunicator
+import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.constraints.ConstraintObject
@@ -129,11 +132,12 @@ class CommandQueueImplementation(
     private val localAlertUtils: () -> LocalAlertUtils,
     private val smsCommunicator: () -> SmsCommunicator,
     private val commandExecutor: () -> CommandExecutor,
-    // Plain CoroutineScope, not @ApplicationScope: that qualifier is javax and cannot appear in
-    // commonMain. AppCoroutineBindings.unqualifiedAppScope binds the very same scope without it.
+    // Plain CoroutineScope, the same object as @ApplicationScope:
+    // AppCoroutineBindings.unqualifiedAppScope binds the very same scope without it.
     private val appScope: CoroutineScope,
     private val bolusProgressData: BolusProgressData,
-    private val smbPause: SmbPause
+    private val smbPause: SmbPause,
+    private val uiInteraction: () -> UiInteraction
 ) : CommandQueue {
 
     private val queue = ArrayDeque<Command>()
@@ -210,11 +214,11 @@ class CommandQueueImplementation(
             val active = persistenceLayer.getEffectiveProfileSwitchActiveAt(dateUtil.now())
             val alreadyEffective = active != null && active.originalPsId != null && active.originalPsId == it.id
             if (alreadyEffective && activePlugin.activePump.isThisProfileSet(ProfileSealed.PS(it, activePlugin))) {
-                aapsLogger.debug(LTag.PROFILE, "Skipping onProfileChanged: active EPS id=${active?.id} already represents PS id=${it.id} and the pump has it")
+                aapsLogger.debug(LTag.PROFILE, "Skipping onProfileChanged: active EPS id=${active.id} already represents PS id=${it.id} and the pump has it")
                 return@let
             }
             if (alreadyEffective)
-                aapsLogger.debug(LTag.PROFILE, "onProfileChanged: active EPS id=${active?.id} represents PS id=${it.id}, but the pump has another basal. Setting it again")
+                aapsLogger.debug(LTag.PROFILE, "onProfileChanged: active EPS id=${active.id} represents PS id=${it.id}, but the pump has another basal. Setting it again")
             // Bound the pump round-trip. setProfile() awaits the completion of a CommandSetProfile; if
             // that is never completed the await never returns, and because the collector processes
             // emissions sequentially that single hang would block every future ProfileSwitch. On
@@ -251,7 +255,7 @@ class CommandQueueImplementation(
                     notifyProfileSet(asked = nonCustomized.basalBlocks, given = basalBlocks)
                 // A PS that is already effective only had to be set in the pump again. It gets no second EPS,
                 // unless this pump gives another basal than the EPS holds, e.g. a new pump with another step.
-                if (alreadyEffective && active?.basalBlocks == basalBlocks) return@let
+                if (alreadyEffective && active.basalBlocks == basalBlocks) return@let
                 val eps = EPS(
                     timestamp = dateUtil.now(),
                     basalBlocks = basalBlocks,
@@ -269,7 +273,34 @@ class CommandQueueImplementation(
                     iCfg = it.iCfg
                 )
                 persistenceLayer.insertOrUpdateEffectiveProfileSwitch(eps)
-            }
+                // Notify only when a genuinely NEW effective profile was persisted.
+                // The pump may not need a basal write (enacted=false) if only IC/ISF changed,
+                // so report the active AAPS profile, NOT "pump basal updated". A pump re-push,
+                // stale request, failed application or internal silent Scene is not a switch.
+                if (!alreadyEffective && !silentWrite && report != BasalReport.Rejected &&
+                    preferences.get(BooleanKey.SmsNotifyProfileChange) &&
+                    !config.isEnabled(ExternalOptions.DO_NOT_SEND_SMS_ON_PROFILE_CHANGE)
+                ) {
+                    try {
+                        val sms = smsCommunicator()
+                        if (sms.isEnabled()) sms.sendNotificationToAllNumbers(
+                            rh.gs(ImplementationStrings.sms_profile_changed, eps.originalCustomizedName)
+                        )
+                    } catch (error: Exception) {
+                        // A carrier/permission failure must never undo the already-persisted
+                        // profile or stop the serialized profile-change collector.
+                        aapsLogger.error(LTag.SMS, "Profile-change SMS notification failed: ${error.message}")
+                    }
+                }
+            } else if (result?.cancelled != true && profileFunction.isConcentrationChangePending())
+                // A failed write is normally only a card (see postProfileWriteResult), but here the new insulin
+                // is in the pump and the old program runs: the basal is wrong, and only the user can stop it. KeepAlive
+                // tries the write again about every 5 minutes, so this comes back until the write succeeds.
+                uiInteraction().runAlarm(
+                    rh.gs(ImplementationStrings.concentration_change_failed),
+                    rh.gs(ImplementationStrings.concentration_change_failed_title),
+                    AlarmSound.BOLUS_ERROR
+                )
         }
     }
 
@@ -572,7 +603,9 @@ class CommandQueueImplementation(
     // failure (success = false) so a waiting bolus caller is not told a dose was delivered, and
     // cancelled = false because this IS a delivery failure and must still raise its alarm.
     // (Supersession via removeAll keeps the default success = true, except for a bolus.)
-    override fun clear() = drain(CoreUiStrings.connectiontimedout, success = false, cancelled = false)
+    override fun clear() = clear(CoreUiStrings.connectiontimedout)
+
+    override fun clear(comment: TextRef) = drain(comment, success = false, cancelled = false)
 
     // Dropped on purpose, so cancelled = true: the caller is told it did not happen, and nothing
     // alarms about it.
@@ -637,15 +670,15 @@ class CommandQueueImplementation(
 
     override suspend fun bolus(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult {
         val originalCarbs = detailedBolusInfo.carbs
+        // The eCarbs of the same meal follow the carbs in both paths below, so they are never stored
+        // without the carbs they belong to (#5491).
+        val originalECarbs = detailedBolusInfo.eCarbs
+        val hasCarbs = originalCarbs != 0.0 || originalECarbs != null
         // Carbs-only path: store and return without queuing a pump command.
-        if (originalCarbs != 0.0 && detailedBolusInfo.insulin == 0.0) {
+        if (hasCarbs && detailedBolusInfo.insulin == 0.0) {
             aapsLogger.debug(LTag.PUMPQUEUE, "Going to store carbs")
             return try {
-                persistenceLayer.insertOrUpdateCarbs(
-                    carbs = detailedBolusInfo.createCarbs(),
-                    action = Action.CARBS,
-                    source = Sources.Database
-                )
+                storeCarbs(detailedBolusInfo)
                 pumpEnactResultProvider().enacted(false).success(true)
             } catch (e: Exception) {
                 aapsLogger.error(LTag.PUMPQUEUE, "Failed to store carbs", e)
@@ -653,11 +686,14 @@ class CommandQueueImplementation(
             }
         }
         // Bolus + carbs path: drop carbs from the queued command and persist them after the bolus succeeds.
-        val hasCarbs = originalCarbs != 0.0
-        if (hasCarbs) detailedBolusInfo.carbs = 0.0
+        if (hasCarbs) {
+            detailedBolusInfo.carbs = 0.0
+            detailedBolusInfo.eCarbs = null
+        }
 
-        // Running-mode gate: reject bolus if current mode forbids new delivery.
-        rejectedByRunningModeGate(PumpCommandGate.CommandKind.BOLUS)?.let { return it }
+        // Running-mode gate: reject bolus if current mode forbids new delivery. A prime is allowed while
+        // the pump is disconnected (#5469).
+        rejectedByRunningModeGate(PumpCommandGate.bolusKind(detailedBolusInfo.bolusType))?.let { return it }
 
         val type = if (detailedBolusInfo.bolusType == BS.Type.SMB) CommandType.SMB_BOLUS else CommandType.BOLUS
         // Suspend DB read must stay outside enqueueLock; CommandSMBBolus.execute() re-checks freshness at execution time.
@@ -719,12 +755,9 @@ class CommandQueueImplementation(
         if (hasCarbs && result.success) {
             aapsLogger.debug(LTag.PUMPQUEUE, "Going to store carbs")
             detailedBolusInfo.carbs = originalCarbs
+            detailedBolusInfo.eCarbs = originalECarbs
             try {
-                persistenceLayer.insertOrUpdateCarbs(
-                    carbs = detailedBolusInfo.createCarbs(),
-                    action = Action.CARBS,
-                    source = Sources.Database
-                )
+                storeCarbs(detailedBolusInfo)
             } catch (e: Exception) {
                 aapsLogger.error(LTag.PUMPQUEUE, "Failed to store carbs after bolus", e)
                 // The bolus succeeded but the carbs weren't persisted, so COB/IOB would be wrong and the
@@ -733,6 +766,14 @@ class CommandQueueImplementation(
             }
         }
         return result
+    }
+
+    /** The carbs of [detailedBolusInfo] and the eCarbs of the same meal, whichever it has. */
+    private suspend fun storeCarbs(detailedBolusInfo: DetailedBolusInfo) {
+        if (detailedBolusInfo.carbs != 0.0)
+            persistenceLayer.insertOrUpdateCarbs(carbs = detailedBolusInfo.createCarbs(), action = Action.CARBS, source = Sources.Database)
+        if (detailedBolusInfo.eCarbs != null)
+            persistenceLayer.insertOrUpdateCarbs(carbs = detailedBolusInfo.createECarbs(), action = Action.CARBS, source = Sources.Database)
     }
 
     override suspend fun stopPump(): PumpEnactResult =
@@ -815,9 +856,12 @@ class CommandQueueImplementation(
     }
 
     suspend fun setProfile(profile: EffectiveProfile, hasNsId: Boolean): PumpEnactResult {
+        // Another profile write is still running. onProfileChanged waits for each write, so this happens only when
+        // the one before took longer than PROFILE_SET_TIMEOUT_MS. This profile is not written, so it must not be
+        // reported as done: success=true saved an EffectiveProfileSwitch for a program the pump does not run (#5487).
         if (isRunning(CommandType.BASAL_PROFILE)) {
-            aapsLogger.debug(LTag.PUMPQUEUE, "Command is already executed")
-            return pumpEnactResultProvider().success(true).enacted(false)
+            aapsLogger.debug(LTag.PUMPQUEUE, "Another profile write is running, this one is not written")
+            return executingNowError()
         }
         if (isThisProfileSet(profile) && persistenceLayer.getEffectiveProfileSwitchActiveAt(dateUtil.now()) != null) {
             aapsLogger.debug(LTag.PUMPQUEUE, "Correct profile already set")
@@ -835,8 +879,8 @@ class CommandQueueImplementation(
         removeAll(CommandType.BASAL_PROFILE)
         return enqueue(
             CommandSetProfile(
-                aapsLogger, rh, smsCommunicator(), activePlugin, dateUtil, this, config, persistenceLayer, pumpEnactResultProvider,
-                profile, hasNsId
+                aapsLogger, rh, activePlugin, dateUtil, this, persistenceLayer, pumpEnactResultProvider,
+                profile
             )
         ).completion.await()
     }

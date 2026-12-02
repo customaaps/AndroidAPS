@@ -92,7 +92,10 @@ enum class ElementType(
     HISTORY_BROWSER(category = ElementCategory.NAVIGATION, searchable = true),
     SETUP_WIZARD(category = ElementCategory.NAVIGATION, searchable = true, protection = ProtectionCheck.Protection.PREFERENCES),
     MAINTENANCE(category = ElementCategory.NAVIGATION, searchable = true, protection = ProtectionCheck.Protection.PREFERENCES),
-    CONFIGURATION(category = ElementCategory.NAVIGATION, searchable = true, protection = ProtectionCheck.Protection.PREFERENCES),
+    // No password to open: the list only shows the active plugins and opens their screens, which are open
+    // from search and quick launch as well. Switching a plugin asks for the settings password, on the
+    // category screen (`NavigationRequest.PluginCategory`).
+    CONFIGURATION(category = ElementCategory.NAVIGATION, searchable = true),
     ABOUT(category = ElementCategory.NAVIGATION, searchable = true),
 
     // Display indicators
@@ -101,7 +104,7 @@ enum class ElementType(
 
     // Scenes (situation presets) — activation + management ride Client-Control → CLIENT_PAIRED.
     SCENE(category = ElementCategory.MANAGEMENT, protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.Caregiver),
-    SCENE_MANAGEMENT(category = ElementCategory.MANAGEMENT, searchable = true, protection = ProtectionCheck.Protection.PREFERENCES, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.Caregiver),
+    SCENE_MANAGEMENT(category = ElementCategory.MANAGEMENT, searchable = true, protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.Caregiver),
 
     // NSCv3 client control — paired devices that can issue signed commands
     // Master only AND NSCv3-WS enabled — keeps search in lock-step with the Manage-sheet button (ManageViewModel).

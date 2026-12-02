@@ -107,7 +107,8 @@ class DetermineBasalSMBTest : TestBaseWithProfile() {
         currentTemp: CurrentTemp = CurrentTemp(0, 0.0, null),
         iobDataArray: Array<IobTotal> = iobArray(),
         profile: OapsProfile = profile(),
-        dynIsfMode: Boolean = false
+        dynIsfMode: Boolean = false,
+        flatBGsDetected: Boolean = false
     ): RT =
         sut.determine_basal(
             glucose_status = glucoseStatus(),
@@ -118,12 +119,74 @@ class DetermineBasalSMBTest : TestBaseWithProfile() {
             meal_data = mealData,
             microBolusAllowed = false,
             currentTime = currentTime,
-            flatBGsDetected = false,
+            flatBGsDetected = flatBGsDetected,
             dynIsfMode = dynIsfMode
         )
 
+    private fun runAt(bg: Double, delta: Double, profile: OapsProfile = profile(), iob: Array<IobTotal> = iobArray()): RT =
+        sut.determine_basal(
+            glucose_status = GlucoseStatusSMB(glucose = bg, noise = 0.0, delta = delta, shortAvgDelta = delta, longAvgDelta = delta, date = currentTime),
+            currenttemp = CurrentTemp(0, 0.0, null),
+            iob_data_array = iob,
+            profile = profile,
+            autosens_data = AutosensResult(ratio = 1.0),
+            meal_data = MealData(
+                carbs = 0.0,
+                mealCOB = 0.0,
+                slopeFromMaxDeviation = 0.0,
+                slopeFromMinDeviation = 0.0,
+                lastBolusTime = currentTime - 3600000L,
+                lastCarbTime = currentTime - 4 * 3600000L
+            ),
+            microBolusAllowed = false,
+            currentTime = currentTime,
+            flatBGsDetected = false,
+            dynIsfMode = false
+        )
+
+    /** Dividing by the basal gave Infinity, and every such loop run was reported as a non-finite value. */
+    @Test
+    fun `a basal of 0 is not reported as a non-finite value and still gives a zero temp`() {
+        listOf(100.0 to 0.0, 100.0 to -5.0, 60.0 to -5.0).forEach { (bg, delta) ->
+            val rT = runAt(bg, delta, profile().copy(current_basal = 0.0))
+
+            assertThat(rT.toString()).doesNotContain("roundNonFinite")
+            assertThat(rT.rate).isEqualTo(0.0)
+            assertThat(rT.duration).isEqualTo(30)
+        }
+    }
+
+    /** `round()` is called from many places. A report must say which value broke, or it cannot find the bug. */
+    @Test
+    fun `a non-finite value is reported with the name of the value`() {
+        val badActivity = iobArray().also { ticks -> ticks.forEach { it.activity = Double.NaN } }
+
+        assertThat(runAt(150.0, 5.0, iob = badActivity).toString()).contains("roundNonFinite_deviation=NaN")
+    }
+
     /** SMB logs the two min*PredBG lines to consoleLog, AutoISF to consoleError - join both. */
     private fun RT.console(): String = (consoleLog.orEmpty() + consoleError.orEmpty()).joinToString(" ")
+
+    /**
+     * `DetermineBasalResult.stoppedEarly` takes a result without eventual BG for the return of the CGM data
+     * checks, and such a result is not stored (#5413). That return has none, a full run has one.
+     */
+    @Test
+    fun `only the return of the CGM data checks has no eventual BG`() {
+        val noMeal = MealData(
+            carbs = 0.0,
+            mealCOB = 0.0,
+            slopeFromMaxDeviation = 0.0,
+            slopeFromMinDeviation = 0.0,
+            lastBolusTime = currentTime - 3600000L,
+            lastCarbTime = currentTime - 4 * 3600000L
+        )
+
+        val flat = run(noMeal, flatBGsDetected = true)
+        assertThat(flat.reason.toString()).contains("CGM data is unchanged")
+        assertThat(flat.eventualBG).isNull()
+        assertThat(run(noMeal).eventualBG).isNotNull()
+    }
 
     @Test
     fun `COB left after carbs aged out does not poison the prediction blend`() {
@@ -316,23 +379,46 @@ class DetermineBasalSMBTest : TestBaseWithProfile() {
         assertThat(enableSmbWithTempTarget(100.0)).isFalse()
     }
 
+    private fun round1(value: Double): Double = kotlin.math.round(value * 10) / 10.0
+
+    /**
+     * The ported DynISF must dose and predict with the 3.x formula
+     * `1800 / (TDD * ln(bg / insulinDivisor + 1))`. Before the refactor the plugin produced one ISF
+     * while `DetermineBasalSMB` recomputed another from `TDD` inline in five places, so the two
+     * could disagree; this test checks the dosing ISF and replays the prediction curve against the
+     * old expression, tick by tick.
+     */
     @Test
-    fun `non-TDD dynamic ISF uses sens for IOB predictions`() {
-        val iobs = iobArray(activity = 0.0105)
-        val tddBased = run(
-            noMeal(),
-            iobDataArray = iobs,
-            profile = profile().copy(use_TDD_for_predictions = true),
-            dynIsfMode = true
-        )
-        val sensBased = run(
-            noMeal(),
-            iobDataArray = iobs,
-            profile = profile().copy(use_TDD_for_predictions = false),
-            dynIsfMode = true
+    fun `DynISF doses and predicts with the 3_x TDD formula`() {
+        val divisor = 75
+        val tdd = 40.0
+        val base = DynIsfSensitivity.baseFromTdd(tdd, divisor)
+        fun oldSens(bg: Double): Double = 1800.0 / (tdd * kotlin.math.ln((bg / divisor) + 1))
+        val activity = 0.0105
+        val profile = profile().copy(
+            variable_sens = round1(oldSens(150.0)),
+            insulinDivisor = divisor,
+            TDD = tdd,
+            dynIsfBaseSens = base,
+            use_TDD_for_predictions = true
         )
 
-        assertThat(sensBased.console()).contains("running in non-TDD mode")
-        assertThat(sensBased.predBGs!!.IOB!!.last()).isLessThan(tddBased.predBGs!!.IOB!!.last())
+        val rT = run(noMeal(), iobDataArray = iobArray(activity = activity), profile = profile, dynIsfMode = true)
+
+        // The dose is computed at the current BG (delta > 0 and eventualBG > target).
+        assertThat(rT.reason.toString()).contains("Dosing sensitivity: ${round1(oldSens(150.0))}")
+        assertThat(rT.effectiveIsf!!).isWithin(1e-9).of(round1(oldSens(150.0)))
+
+        // The ZT curve is the pure insulin effect (no carb deviation), so every tick must follow the
+        // old expression evaluated at the previous predicted BG. Comparing ints, so allow 1 mg/dL.
+        val zt = rT.predBGs!!.ZT!!
+        var expected = 150.0
+        assertThat(zt.first()).isEqualTo(150)
+        for (i in 1 until zt.size) {
+            expected += -activity * (1800.0 / (tdd * kotlin.math.ln((maxOf(expected, 39.0) / divisor) + 1))) * 5
+            // The returned curve is clamped at 39 mg/dL, stop before the clamp.
+            if (expected <= 40.0) break
+            assertThat(zt[i].toDouble()).isWithin(1.0).of(expected)
+        }
     }
 }

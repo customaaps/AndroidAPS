@@ -54,7 +54,7 @@ class TbrChipTest {
         var clicks = 0
         compose.setContent {
             MaterialTheme {
-                TbrChip(state = TbrState.LOW, valueText = "0%", onClick = { clicks++ },
+                TbrChip(state = TbrState.LOW, text = "0%", onClick = { clicks++ },
                     modifier = Modifier.width(64.dp).testTag("tbrChip"))
             }
         }

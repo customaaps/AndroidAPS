@@ -35,6 +35,7 @@ class AndroidBluetoothDevice(
 
     // Volatile because disconnect() may run on another thread while connect() blocks,
     // to stop that connect (see PumpIO.connectBTDeviceStoppableByCancel).
+    private val socketLock = Any()
     @Volatile private var systemBluetoothSocket: SystemBluetoothSocket? = null
     @Volatile private var inputStream: InputStream? = null
     @Volatile private var outputStream: OutputStream? = null
@@ -49,11 +50,12 @@ class AndroidBluetoothDevice(
     // Base class overrides.
 
     override fun connect() {
-        check(systemBluetoothSocket == null) { "Connection already established" }
+        synchronized(socketLock) {
+            check(systemBluetoothSocket == null) { "Connection already established" }
+            abortConnectAttempt = false
+        }
 
         logger(LogLevel.DEBUG) { "Attempting to get object representing device with address $address" }
-
-        abortConnectAttempt = false
 
         lateinit var device: SystemBluetoothDevice
 
@@ -87,10 +89,6 @@ class AndroidBluetoothDevice(
                     }
                 }
 
-                // Give the GC the chance to collect an older BluetoothSocket instance
-                // while this thread sleep (see below).
-                systemBluetoothSocket = null
-
                 device = systemBluetoothAdapter.getRemoteDevice(androidBtAddressString)
 
                 // Wait for 500 ms until we actually try to connect. This seems to
@@ -106,7 +104,17 @@ class AndroidBluetoothDevice(
                     return@retryBlocking
 
                 checkForConnectPermission(androidContext) {
-                    systemBluetoothSocket = device.createInsecureRfcommSocketToServiceRecord(Constants.sdpSerialPortUUID)
+                    val socket = device.createInsecureRfcommSocketToServiceRecord(Constants.sdpSerialPortUUID)
+                    val accepted = synchronized(socketLock) {
+                        if (abortConnectAttempt) false else {
+                            systemBluetoothSocket = socket
+                            true
+                        }
+                    }
+                    if (!accepted) {
+                        socket.close()
+                        return@checkForConnectPermission
+                    }
 
                     // connect() must be explicitly called. Just creating the socket via
                     // createInsecureRfcommSocketToServiceRecord() does not implicitly
@@ -119,7 +127,16 @@ class AndroidBluetoothDevice(
                     // if the connection wasn't established. See also:
                     // https://stackoverflow.com/questions/24267671/inputstream-read-causes-nullpointerexception-after-having-checked-inputstream#comment37491136_24267671
                     // and: https://stackoverflow.com/a/24269255/560774
-                    systemBluetoothSocket!!.connect()
+                    try {
+                        // Never hold socketLock across connect: disconnect must be able to close it.
+                        socket.connect()
+                    } catch (error: Throwable) {
+                        synchronized(socketLock) {
+                            if (systemBluetoothSocket === socket) systemBluetoothSocket = null
+                        }
+                        try { socket.close() } catch (closeError: IOException) { error.addSuppressed(closeError) }
+                        throw error
+                    }
                 }
             }
         } catch (t: Throwable) {
@@ -132,26 +149,29 @@ class AndroidBluetoothDevice(
             return
         }
 
-        try {
-            inputStream = systemBluetoothSocket!!.inputStream
-        } catch (e: IOException) {
-            disconnectImpl()
-            throw ComboIOException("Could not get input stream to device with address $address", e)
-        }
+        synchronized(socketLock) {
+            if (abortConnectAttempt) return
+            try {
+                inputStream = systemBluetoothSocket!!.inputStream
+            } catch (e: IOException) {
+                disconnectImpl()
+                throw ComboIOException("Could not get input stream to device with address $address", e)
+            }
 
-        try {
-            outputStream = systemBluetoothSocket!!.outputStream
-        } catch (e: IOException) {
-            disconnectImpl()
-            throw ComboIOException("Could not get output stream to device with address $address", e)
-        }
+            try {
+                outputStream = systemBluetoothSocket!!.outputStream
+            } catch (e: IOException) {
+                disconnectImpl()
+                throw ComboIOException("Could not get output stream to device with address $address", e)
+            }
 
-        canDoIO = true
+            canDoIO = true
+        }
 
         logger(LogLevel.INFO) { "RFCOMM connection with device with address $address established" }
     }
 
-    override fun disconnect() {
+    override fun disconnect(): Unit = synchronized(socketLock) {
         if (systemBluetoothSocket == null) {
             // connect() may be between two attempts, when there is no socket. Stop it from
             // starting the next attempt.
@@ -180,23 +200,20 @@ class AndroidBluetoothDevice(
     }
 
     override fun blockingSend(dataToSend: List<Byte>) {
-        // Handle corner case when disconnect() is called in a different coroutine
-        // shortly before this function is run.
-        if (!canDoIO) {
-            logger(LogLevel.DEBUG) { "We are disconnecting; ignoring attempt at sending data" }
-            return
+        val stream = synchronized(socketLock) {
+            if (!canDoIO) return
+            checkNotNull(outputStream) { "Device is not connected - cannot send data" }
         }
 
-        check(outputStream != null) { "Device is not connected - cannot send data" }
-
+        // Do not hold socketLock while writing: disconnect must be able to close this stream.
         try {
-            outputStream!!.write(dataToSend.toByteArray())
+            stream.write(dataToSend.toByteArray())
         } catch (e: IOException) {
             // If we are disconnecting, don't bother re-throwing the exception;
             // one is always thrown when the stream is closed while write() blocks,
             // and this essentially just means "write() call aborted because the
             // stream got closed". That's not an error.
-            if (canDoIO)
+            if (synchronized(socketLock) { canDoIO && outputStream === stream })
                 throw ComboIOException("Could not write data to device with address $address", e)
             else
                 logger(LogLevel.DEBUG) { "Aborted write call because we are disconnecting" }
@@ -204,25 +221,26 @@ class AndroidBluetoothDevice(
     }
 
     override fun blockingReceive(): List<Byte> {
-        // Handle corner case when disconnect() is called in a different coroutine
-        // shortly before this function is run.
-        if (!canDoIO) {
-            logger(LogLevel.DEBUG) { "We are disconnecting; ignoring attempt at receiving data" }
-            return listOf()
+        val stream = synchronized(socketLock) {
+            if (!canDoIO) return emptyList()
+            checkNotNull(inputStream) { "Device is not connected - cannot receive data" }
         }
 
-        check(inputStream != null) { "Device is not connected - cannot receive data" }
-
+        // Keep a stable reference, but allow disconnect to interrupt the blocking read.
         try {
             val buffer = ByteArray(512)
-            val numReadBytes = inputStream!!.read(buffer)
-            return if (numReadBytes > 0) buffer.toList().subList(0, numReadBytes) else listOf()
+            val numReadBytes = stream.read(buffer)
+            return synchronized(socketLock) {
+                if (canDoIO && inputStream === stream && numReadBytes > 0)
+                    buffer.toList().subList(0, numReadBytes)
+                else emptyList()
+            }
         } catch (e: IOException) {
             // If we are disconnecting, don't bother re-throwing the exception;
             // one is always thrown when the stream is closed while read() blocks,
             // and this essentially just means "read() call aborted because the
             // stream got closed". That's not an error.
-            if (canDoIO)
+            if (synchronized(socketLock) { canDoIO && inputStream === stream })
                 throw ComboIOException("Could not read data from device with address $address", e)
             else {
                 logger(LogLevel.DEBUG) { "Aborted read call because we are disconnecting" }
@@ -231,7 +249,7 @@ class AndroidBluetoothDevice(
         }
     }
 
-    private fun disconnectImpl() {
+    private fun disconnectImpl() = synchronized(socketLock) {
         canDoIO = false
         abortConnectAttempt = true
 

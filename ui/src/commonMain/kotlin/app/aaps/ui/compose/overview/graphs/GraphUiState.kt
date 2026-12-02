@@ -20,6 +20,5 @@ data class ChartConfig(
 @Immutable
 data class BgInfoUiState(
     val bgInfo: BgInfoData?,
-    val timeAgoText: String,
-    val ageSeconds: Long? = null
+    val timeAgoText: String
 )

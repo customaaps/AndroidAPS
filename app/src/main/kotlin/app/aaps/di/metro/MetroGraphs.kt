@@ -32,15 +32,18 @@ import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.protection.ExportPasswordDataStore
 import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.scenes.Scenes
-import app.aaps.core.interfaces.sharedPreferences.SP
+import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.core.interfaces.source.DexcomBoyda
 import app.aaps.core.interfaces.source.XDripSource
 import app.aaps.core.interfaces.storage.Storage
+import app.aaps.core.interfaces.ui.IconsProvider
 import app.aaps.core.interfaces.ui.UiInteraction
+import app.aaps.core.interfaces.ui.UiRestart
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.HardLimits
@@ -49,7 +52,6 @@ import app.aaps.core.interfaces.versionChecker.VersionCheckerUtils
 import app.aaps.core.interfaces.widget.WidgetUpdater
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.crypto.CryptoUtil
-import app.aaps.core.objects.di.CoreObjectsGraph
 import app.aaps.core.objects.workflow.MetroWorkerCreator
 import app.aaps.database.AppRepository
 import app.aaps.database.di.DatabaseConfig
@@ -94,7 +96,8 @@ class MetroGraphs(
     private val context: Context,
     private val memberInjector: MetroMemberInjector,
     private val databaseConfig: DatabaseConfig,
-    private val externalOptionsOverride: ExternalOptionsOverride
+    private val externalOptionsOverride: ExternalOptionsOverride,
+    private val pumpEmulators: PumpEmulators
 ) {
 
 
@@ -119,7 +122,7 @@ class MetroGraphs(
     /** The one Metro root. Sub-graphs are extensions of it rather than roots of their own. */
     private val root: AppRootGraph by lazy {
         createGraphFactory<AppRootGraph.Factory>()
-            .create(applicationScope, context, memberInjector, databaseConfig, externalOptionsOverride, CoreObjectsGraph)
+            .create(applicationScope, context, memberInjector, databaseConfig, externalOptionsOverride, pumpEmulators)
     }
 
     /**
@@ -272,7 +275,8 @@ class MetroGraphs(
     val rxBus: RxBus get() = root.rxBus
     val dateUtil: DateUtil get() = root.dateUtil
     val l: L get() = root.l
-    val sp: SP get() = root.sp
+    val keyValueStore: KeyValueStore get() = root.keyValueStore
+    val iconsProvider: IconsProvider get() = root.iconsProvider
     val widgetUpdater: WidgetUpdater get() = root.widgetUpdater
     val commandQueue: CommandQueue get() = root.commandQueue
     val localAlertUtils: LocalAlertUtils get() = root.localAlertUtils
@@ -284,11 +288,11 @@ class MetroGraphs(
     val profileSwitchScheduler: ProfileSwitchScheduler get() = root.profileSwitchScheduler
     val snackbarNotificationFallback: SnackbarNotificationFallback get() = root.snackbarNotificationFallback
     val eatReminder: EatReminder get() = root.eatReminder
+    val uiRestart: UiRestart get() = root.uiRestart
     val activePlugin: ActivePlugin get() = root.activePlugin
     val pluginStore: PluginStore get() = root.pluginStore
     val maintenance: Maintenance get() = root.maintenance
     val fileListProvider: FileListProvider get() = root.fileListProvider
-    val sharedPreferences: SharedPreferences get() = root.sharedPreferences
     val exportPasswordDataStore: ExportPasswordDataStore get() = root.exportPasswordDataStore
     val cryptoUtil: CryptoUtil get() = root.cryptoUtil
     val concentrationHelper: ConcentrationHelper get() = root.concentrationHelper

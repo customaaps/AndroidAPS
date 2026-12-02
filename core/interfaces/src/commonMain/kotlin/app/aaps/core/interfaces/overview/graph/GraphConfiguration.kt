@@ -25,21 +25,12 @@ enum class SeriesType {
     HEART_RATE,
     STEPS,
     ACTIVITY,
-    PREDICTIONS,
-    ACCE_ISF,
-    BG_ISF,
-    PP_ISF,
-    DRIFT_ISF,
-    DURA_ISF,
-    FINAL_ISF,
-    IOB_TH_EFFECTIVE
+    PREDICTIONS
 }
 
 /**
  * Secondary graph entry: series list + per-graph height (dp).
- * For dual-axis mode: 2 series (left + right axis).
- * For ISF companion types (see [GraphConfig.ISF_COMPANION_TYPES]): up to all companion types on a single axis.
- * Height is per-graph user-adjustable.
+ * Max 2 series per graph. Height is per-graph user-adjustable.
  */
 data class SecondaryGraph(
     val series: List<SeriesType>,
@@ -49,28 +40,20 @@ data class SecondaryGraph(
 /**
  * Configuration for the overview graphs.
  *
- * Fixed graphs (not removable):
- * - BG graph: blood glucose with optional activity overlay (toggled via [bgOverlays]).
- * - IOB graph: IOB line with bolus markers + flipped basal overlay, with optional activity
- *   overlay (toggled via [iobOverlays]).
+ * The BG graph is the only fixed graph. It shows basal, boluses, SMBs, carbs and meter values
+ * itself, with optional overlays toggled via [bgOverlays]; the treatment belt above it shows the COB
+ * failover. Every graph below it is chosen by the user, IOB and COB included, so by default there is none.
  *
- * @param bgOverlays       Overlay toggles for the BG graph (currently only [SeriesType.ACTIVITY]).
- * @param iobOverlays      Overlay toggles for the fixed IOB graph (currently only [SeriesType.ACTIVITY]).
+ * @param bgOverlays       Overlay toggles for the BG graph ([SeriesType.ACTIVITY], [SeriesType.PREDICTIONS]).
  * @param secondaryGraphs  Ordered list of user-configurable secondary graph configurations.
- *   IOB cannot appear here (it has a dedicated fixed slot). Each graph is a List (not Set) to
- *   preserve selection order:
+ *   Each graph is a List (not Set) to preserve selection order:
  *   - list[0] = left axis (start), list[1] = right axis (end).
  *   Max 2 series per graph. FIFO: adding a 3rd deselects the oldest.
  */
 data class GraphConfig(
     val bgOverlays: List<SeriesType> = listOf(SeriesType.ACTIVITY, SeriesType.PREDICTIONS),
-    val iobOverlays: List<SeriesType> = listOf(SeriesType.ACTIVITY),
-    val bgHeight: Int = DEFAULT_GRAPH_HEIGHT_DP,
-    val iobHeight: Int = DEFAULT_GRAPH_HEIGHT_DP,
-    val secondaryGraphs: List<SecondaryGraph> = listOf(
-        SecondaryGraph(listOf(SeriesType.COB)),
-        SecondaryGraph(listOf(SeriesType.DEVIATIONS))
-    )
+    val bgHeight: Int = DEFAULT_BG_GRAPH_HEIGHT_DP,
+    val secondaryGraphs: List<SecondaryGraph> = emptyList()
 ) {
 
     companion object {
@@ -81,24 +64,14 @@ data class GraphConfig(
         /** Default graph height in dp (minimum value — user-adjustable up to [MAX_GRAPH_HEIGHT_DP]) */
         const val DEFAULT_GRAPH_HEIGHT_DP = 100
 
+        /**
+         * Default height of the BG graph in dp. Higher than the others: its axis starts at 0 and
+         * basal sits under the low mark, so the curve needs the room.
+         */
+        const val DEFAULT_BG_GRAPH_HEIGHT_DP = 200
+
         /** Maximum graph height in dp (2.5x default) */
         const val MAX_GRAPH_HEIGHT_DP = 250
-
-        /**
-         * AutoISF ISF-factor component types — all share the same y-scale (multiplier ~0.5–2.5)
-         * and can be grouped together on a single graph axis without normalization.
-         * When all selected series in a panel belong to this set, they render on the primary
-         * axis together (no dual-axis) regardless of series count.
-         */
-        val ISF_COMPANION_TYPES = setOf(
-            SeriesType.ACCE_ISF,
-            SeriesType.BG_ISF,
-            SeriesType.PP_ISF,
-            SeriesType.DRIFT_ISF,
-            SeriesType.DURA_ISF,
-            SeriesType.FINAL_ISF,
-            SeriesType.IOB_TH_EFFECTIVE
-        )
     }
 }
 

@@ -2,16 +2,12 @@ package app.aaps.ui.compose.overview
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -20,15 +16,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.TextUnit
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.overview.graph.BgInfoData
 import app.aaps.core.interfaces.overview.graph.BgRange
@@ -36,11 +34,11 @@ import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalAapsScale
 import app.aaps.ui.compose.components.bgSpokenDescription
-import app.aaps.ui.UiStrings
-import app.aaps.core.ui.compose.stringResource
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Displays current BG information in a circular design.
@@ -54,6 +52,10 @@ import kotlin.math.sin
  *   [LocalAapsScale] so the circle grows on tablets to match scaled typography. Pass an explicit
  *   value only if you want to override the tablet-aware default.
  * @param showTimeAgo Whether to render the small "time ago" line below the BG value.
+ * @param updateProgress How far the calculation after this reading has got, 0 to 1, or 0 when nothing
+ *   is being calculated. While it runs, a thin neutral ring inside the BG ring grows clockwise from the
+ *   top: it tells when IOB, COB and the predictions catch up with this reading. Inside, not outside,
+ *   where the trend triangles are; neutral, not in the BG colour, so it is not read as range or trend.
  *
  * @see BgInfoSectionInRangePreview
  * @see BgInfoSectionHighPreview
@@ -67,7 +69,7 @@ fun BgInfoSection(
     modifier: Modifier = Modifier,
     size: Dp = AapsSpacing.bgCircleSize * LocalAapsScale.current,
     showTimeAgo: Boolean = true,
-    compactTimeAgoText: String = timeAgoText
+    updateProgress: Float = 0f
 ) {
     if (bgInfo == null) {
         // Show placeholder when no data
@@ -87,6 +89,9 @@ fun BgInfoSection(
     val bgColor = bgInfo.bgRange.toColor()
     val ringColor = bgColor.copy(alpha = 0.3f)
     val ringStrokeWidth = AapsSpacing.bgRingStrokeWidth * LocalAapsScale.current
+    val progressStrokeWidth = UPDATE_RING_WIDTH * LocalAapsScale.current
+    val progressGap = UPDATE_RING_GAP * LocalAapsScale.current
+    val progressColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     // High/low is the colour and an old reading is struck through, so the description says both.
     val a11yDescription = bgSpokenDescription(
@@ -102,7 +107,6 @@ fun BgInfoSection(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .padding(AapsSpacing.small)
-            .size(size)
             // Merging, not a bare semantics block: a described node is reached by linear screen-reader
             // navigation only when it is a leaf or a merging parent. This one has the value, the delta
             // and the age as children, so unmerged the whole sentence was skipped and those three were
@@ -177,53 +181,145 @@ fun BgInfoSection(
                     }
                 }
             }
+
+            // Update progress: a thin ring inside the BG ring, growing clockwise from the top
+            if (updateProgress > 0f) {
+                val inset = strokeWidth + progressGap.toPx() + progressStrokeWidth.toPx() / 2
+                val diameter = size.toPx() - 2 * inset
+                drawArc(
+                    color = progressColor,
+                    startAngle = -90f,
+                    sweepAngle = 360f * updateProgress.coerceAtMost(1f),
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = Size(diameter, diameter),
+                    style = Stroke(width = progressStrokeWidth.toPx(), cap = StrokeCap.Round)
+                )
+            }
         }
 
-        // All three lines are constrained to the circle's interior. The age has
-        // its own lower slot, with extra side insets to clear the curved ring.
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxSize().padding(
-                horizontal = size * 0.15f,
-                vertical = ringStrokeWidth + 8.dp * LocalAapsScale.current)
-        ) {
-            bgInfo.deltaText?.let { delta ->
-                Box(Modifier.weight(0.2f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CircleValueText(delta, AapsTheme.typography.bgSecondary,
-                        MaterialTheme.colorScheme.onSurfaceVariant, 10.sp * LocalAapsScale.current)
+        // Center content: delta on top, BG value, time ago below
+        LinesInsideRing(
+            circleSize = size,
+            ringStrokeWidth = ringStrokeWidth + progressGap + progressStrokeWidth,
+            delta = {
+                bgInfo.deltaText?.let { delta ->
+                    Text(
+                        text = delta,
+                        // Left to right also in a right-to-left language, or "+0.4" shows as "0.4+"
+                        style = AapsTheme.typography.bgSecondary.copy(textDirection = TextDirection.Ltr),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            value = {
+                // The ring does not grow with the system font and the value already fills it, so the
+                // value keeps its normal size. The two small lines follow the system font.
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1f)) {
+                    // BG value - large bold text with strikethrough if outdated
+                    Text(
+                        text = bgInfo.bgText,
+                        style = AapsTheme.typography.bgValue,
+                        color = bgColor,
+                        textDecoration = if (bgInfo.isOutdated) TextDecoration.LineThrough else TextDecoration.None
+                    )
+                }
+            },
+            timeAgo = {
+                if (showTimeAgo) {
+                    Text(
+                        text = timeAgoText,
+                        style = AapsTheme.typography.bgTimeAgo,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
-            Box(Modifier.weight(0.6f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                CircleValueText(bgInfo.bgText, AapsTheme.typography.bgValue.copy(
-                    textDecoration = if (bgInfo.isOutdated) TextDecoration.LineThrough else TextDecoration.None),
-                    bgColor, 22.sp * LocalAapsScale.current)
+        )
+    }
+}
+
+/**
+ * Places the delta, the BG value and the time-ago line inside the ring: the value in the middle, the
+ * other two just above and below it. A line that would reach into the ring is drawn smaller, each line
+ * on its own. So a large system font or a long "time ago" text (French, Romanian) makes only that line
+ * smaller, never the value.
+ */
+@Composable
+private fun LinesInsideRing(
+    circleSize: Dp,
+    ringStrokeWidth: Dp,
+    delta: @Composable () -> Unit,
+    value: @Composable () -> Unit,
+    timeAgo: @Composable () -> Unit
+) {
+    Layout(
+        contents = listOf(delta, value, timeAgo),
+        modifier = Modifier.size(circleSize)
+    ) { (deltaParts, valueParts, timeAgoParts), _ ->
+        val anySize = Constraints()
+        val deltaLine = deltaParts.firstOrNull()?.measure(anySize)
+        val valueLine = valueParts.first().measure(anySize)
+        val timeAgoLine = timeAgoParts.firstOrNull()?.measure(anySize)
+
+        val side = circleSize.roundToPx()
+        val hole = (circleSize / 2 - ringStrokeWidth).toPx()
+        // The lines sit a little above the middle, and the small lines overlap the value a little
+        val lift = AapsSpacing.extraSmall.toPx()
+        val overlap = AapsSpacing.extraSmall.toPx()
+
+        layout(side, side) {
+            val ringCenter = side / 2f
+            val valueCenter = ringCenter - lift
+            // The value is centred, so its far edge is half of its height further out than the lift
+            val valueScale = scaleToFit(valueLine.width, lift, valueLine.height / 2f * NUMBERS_INK, hole)
+            val valueTop = valueCenter - valueLine.height * valueScale / 2
+            val valueBottom = valueCenter + valueLine.height * valueScale / 2
+            placeScaled(valueLine, ringCenter, valueCenter, valueScale)
+
+            deltaLine?.let { line ->
+                val bottom = valueTop + overlap
+                val scale = scaleToFit(line.width, ringCenter - bottom, line.height * NUMBERS_INK, hole)
+                placeScaled(line, ringCenter, bottom - line.height * scale / 2, scale)
             }
-            if (showTimeAgo) {
-                Box(Modifier.weight(0.2f).fillMaxWidth().padding(horizontal = size * 0.1f),
-                    contentAlignment = Alignment.Center) {
-                    CircleValueText(compactTimeAgoText,
-                        AapsTheme.typography.bgTimeAgo.copy(fontSize = 14.sp * LocalAapsScale.current),
-                        MaterialTheme.colorScheme.onSurfaceVariant, 10.sp * LocalAapsScale.current)
-                }
+            timeAgoLine?.let { line ->
+                val top = valueBottom - overlap
+                // Words: letters like "p" and "g" go down to the bottom of the line, also at its ends
+                val scale = scaleToFit(line.width, top - ringCenter, line.height.toFloat(), hole)
+                placeScaled(line, ringCenter, top + line.height * scale / 2, scale)
             }
         }
     }
 }
 
-@Composable
-private fun CircleValueText(text: String, style: TextStyle, color: Color, minFontSize: TextUnit) {
-    BasicText(text = text, modifier = Modifier.fillMaxWidth(),
-        style = style.copy(color = color, textAlign = TextAlign.Center, lineHeight = TextUnit.Unspecified),
-        maxLines = 1, softWrap = false,
-        autoSize = TextAutoSize.StepBased(minFontSize = minFontSize, maxFontSize = style.fontSize, stepSize = 1.sp))
+/**
+ * Numbers do not fill their line: there is nothing above the top of a digit, and only the comma goes
+ * below it, in the middle. So the outer part of a line of numbers, about 15 %, stays empty and may
+ * reach the ring. With 20 % the delta touched the ring in a test at three times its size.
+ */
+private const val NUMBERS_INK = 0.85f
+
+/**
+ * The biggest scale, at most 1, at which a line stays inside a hole of [hole] radius. The line is
+ * [width] wide, its edge nearest to the centre is [near] from the centre, and at full size its ink
+ * reaches [ink] further out. Solves (width·s/2)² + (near + ink·s)² = hole² for s.
+ */
+private fun scaleToFit(width: Int, near: Float, ink: Float, hole: Float): Float {
+    if (near >= hole) return 0f
+    val a = width * width / 4f + ink * ink
+    val b = near * ink
+    val c = near * near - hole * hole
+    return ((-b + sqrt(b * b - a * c)) / a).coerceAtMost(1f)
 }
 
-/** Full localized age is retained separately for spoken description. */
-@Composable
-internal fun compactBgAgeText(ageSeconds: Long?): String = when {
-    ageSeconds == null || ageSeconds < 0L -> "—"
-    ageSeconds < 60L -> stringResource(UiStrings.overview_bg_age_seconds_short, ageSeconds)
-    else -> stringResource(UiStrings.overview_bg_age_minutes_short, ageSeconds / 60L)
+/** Places [line] with its centre at [centerX], [centerY], drawn at [scale] of its size. */
+private fun Placeable.PlacementScope.placeScaled(line: Placeable, centerX: Float, centerY: Float, scale: Float) {
+    val x = (centerX - line.width / 2f).roundToInt()
+    val y = (centerY - line.height / 2f).roundToInt()
+    if (scale >= 1f) line.place(x, y)
+    else line.placeWithLayer(x, y) {
+        scaleX = scale
+        scaleY = scale
+    }
 }
 
 /**
@@ -270,3 +366,9 @@ internal fun TrendArrow.toArcIndicator(): ArcIndicator? {
         TrendArrow.TRIPLE_DOWN     -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle, triangleCount = 3)
     }
 }
+
+/** Width of the update progress ring inside the BG ring. */
+private val UPDATE_RING_WIDTH = 2.dp
+
+/** Space between the BG ring and the update progress ring, so the two read as separate things. */
+private val UPDATE_RING_GAP = 2.dp

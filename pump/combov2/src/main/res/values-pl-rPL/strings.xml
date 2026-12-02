@@ -31,11 +31,11 @@
 2. Sprawdź, czy pompa pokazuje już sparowane urządzenie; jeśli tak, przejdź na pompie do ekranu \"Usuń urządzenie\" aby usunąć/odparować to urządzenie\n
 3. Na pompie przejdź do ekranu \"Dodaj urządzenie\" i rozpocznij parowanie na pompie\n
 4. W aplikacji na telefonie kliknij przycisk \"Rozpocznij parowanie\", aby rozpocząć parowanie w AAPS\n</string>
-    <string name="combov2_steps_if_no_connection_during_pairing">Po pewnym czasie nazwa telefonu zostanie pokazana na ekranie pompy; naciśnij przycisk potwierdzenia (✓), aby potwierdzić wybór.\n\n
-Kiedy parowanie zakończy się pomyślnie, potwierdź zakończenie parowania na pompie i wróć do ekranu głównej pompy dwukrotnie naciskając przycisk potwierdzenia (✓).\n\n
-Jeśli po więcej niż ~5 minutach połączenie nie zostanie ustanowione:\n\n
-1. W aplikacji naciśnij wstecz lub przycisk \"Anuluj parowanie\"\n
-2. Na pompie Combo anuluj parowanie używając przycisków (wciśnij jednocześnie zarówno klawisz ▲ \"W górę\", jak i ❐ \"Menu\", aby anulować parowanie)\n
+    <string name="combov2_steps_if_no_connection_during_pairing">Po pewnym czasie nazwa telefonu pojawi się na ekranie pompy; naciśnij przycisk potwierdzenia (✓), aby potwierdzić.\n\n
+Kiedy parowanie zakończy się pomyślnie, potwierdź zakończenie parowania na pompie i wróć do głównego ekranu pompy, dwukrotnie naciskając przycisk potwierdzenia (✓).\n\n
+Jeśli po więcej niż ~5 minutach połączenie nie zostanie nawiązane:\n\n
+1. Naciśnij Wstecz lub przycisk \"Anuluj parowanie\"\n
+2. Anuluj parowanie na pompie Combo (naciśnij jednocześnie przyciski ▲ \"W górę\" i ❐ \"Menu\", aby anulować parowanie)\n
 3. Spróbuj sparować ponownie</string>
     <string name="combov2_enter_pin">Wprowadź PIN</string>
     <string name="combov2_cancel_pairing">Anuluj parowanie</string>
@@ -83,6 +83,7 @@ Jeśli po więcej niż ~5 minutach połączenie nie zostanie ustanowione:\n\n
     <string name="combov2_cannot_access_pump_data">Nie można uzyskać dostępu do danych pompy; pompa musi zostać sparowana ponownie</string>
     <string name="combov2_bolus_outcome_unknown" comment="%1$s=insulin amount with unit. Example: 0.6 U, or for U200 insulin 0.6 U (0.3 CU)">Połączenie z pompą zostało utracone podczas bolusa. Pompa do tego momentu podała %1$s i może nadal podać resztę. Nie podawaj ponownie bolusa. AAPS odczyta rzeczywistą ilość z pompy przy następnym połączeniu.</string>
     <string name="combov2_bolus_stopped_history_unknown" comment="%1$s=insulin amount with unit. Example: 0.6 U, or for U200 insulin 0.6 U (0.3 CU)">Pompa zatrzymała bolusa po podaniu %1$s. Następnie połączenie zostało utracone, więc AAPS nie mógł odczytać historii pompy. AAPS odczyta rzeczywistą ilość przy następnym połączeniu. Sprawdź pompę przed następnym bolusem.</string>
+    <string name="combov2_bolus_stopped_after_error" comment="%1$s=insulin amount with unit. Example: 0.6 U, or for U200 insulin 0.6 U (0.3 CU)">Bolus został zatrzymany przez błąd po podaniu %1$s. Sprawdź pompę przed kolejnym bolusem.</string>
     <string name="combov2_bolus_request_outcome_unknown">Połączenie z pompą zostało utracone, gdy AAPS wysyłał bolusa, więc nie wiadomo, czy pompa go otrzymała. Sprawdź historię bolusów na pompie przed kolejnym bolusem. AAPS odczyta rzeczywistą ilość z pompy przy następnym połączeniu.</string>
     <string name="combov2_unknown_bolus_in_history">Historia pompy zawiera bolus, o którym AAPS nie wiedział. Żądany bolus nie został podany, ponieważ został obliczony bez tej insuliny. Sprawdź historię bolusów na pompie oraz IOB w AAPS. Jeśli bolus nadal jest potrzebny, oblicz go ponownie.</string>
     <string name="combov2_bolus_given_other_boluses_found">Bolus został podany, ale historia pompy zawierała także inne bolusy, o których AAPS nie wiedział. Są teraz zapisane. Sprawdź IOB przed następnym bolusem.</string>
@@ -105,7 +106,7 @@ Jeśli po więcej niż ~5 minutach połączenie nie zostanie ustanowione:\n\n
     <string name="combov2_ignoring_redundant_100_tbr">Ignorowanie zbędnego żądania o 100% TBR</string>
     <string name="combov2_hit_unexpected_tbr_limit">Napotkano nieoczekiwany limit podczas dostosowywania TBR: oczekiwany docelowy procent %1$d%%, osiągnął limit przy %2$d%%</string>
     <string name="combov2_cannot_set_absolute_tbr_if_basal_zero">Nie można ustawić bezwzględnego TBR, jeśli wyjściowa dawka bazowa jest zerowa</string>
-    <string name="combov2_unpair_pump_summary">Usuń parowanie AAPS i Androida z aktualnie sparowanej pompy Accu-Chek Combo</string>
+    <string name="combov2_unpair_pump_summary">Usuń parowanie AAPS i Androida z aktualnie sparowaną pompą Accu-Chek Combo</string>
     <string name="combov2_unknown_tbr_detected">Nieznany TBR został wykryty i zatrzymany; procent: %1$d%%; pozostały czas trwania: %2$s</string>
     <string name="combov2_connection_error">Błąd połączenia: %1$s</string>
     <string name="combov2_short_status_alert">Alarm: %s</string>

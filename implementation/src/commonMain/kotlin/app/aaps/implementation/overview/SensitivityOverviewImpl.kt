@@ -4,6 +4,7 @@ import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.aps.RT
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
+import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
@@ -18,8 +19,10 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.objects.aps.IsfForCarbs
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.utils.MidnightUtils
+import app.aaps.core.data.time.SystemTimeZone
+import app.aaps.core.interfaces.utils.MidnightTime
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -53,7 +56,8 @@ class SensitivityOverviewImpl(
     private val decimalFormatter: DecimalFormatter,
     private val dateUtil: DateUtil,
     private val aapsLogger: AAPSLogger,
-    private val preferences: Preferences
+    private val preferences: Preferences,
+    private val persistenceLayer: PersistenceLayer
 ) : SensitivityOverview {
 
     override suspend fun build(): SensitivityOverviewData {
@@ -78,7 +82,7 @@ class SensitivityOverviewImpl(
         val isfMgdl = snapshot?.profileIsfMgdl.positive() ?: profile?.getProfileIsfMgdl().positive()
         val variableSens = snapshot?.effectiveIsf.positive() ?: request?.variableSens.positive() ?: 0.0
         val profileCr = snapshot?.profileCarbRatio.positive()
-            ?: profile?.getIcTimeFromMidnight(MidnightUtils.secondsFromMidnight(dateUtil.now())).positive()
+            ?: profile?.getIcTimeFromMidnight(MidnightTime.secondsFromMidnight(dateUtil.now(), SystemTimeZone.current())).positive()
         val usedCr = snapshot?.carbRatio.positive()
             ?: request?.oapsProfile?.carb_ratio.positive()
             ?: request?.oapsProfileAutoIsf?.carb_ratio.positive()
@@ -125,7 +129,10 @@ class SensitivityOverviewImpl(
             lines.add(rh.gs(CoreUiStrings.isf_variable, variableIsfDisplayed))
             if (namesOwnRatio)
                 lines.add(rh.gs(CoreUiStrings.algorithm_long, ratioUsed * 100))
-            profile?.getIsfMgdlForCarbs(dateUtil.now(), "Overview", config, processedDeviceStatusData)?.let { isfForCarbs ->
+            val now = dateUtil.now()
+            // No profile running: there is no scheduled ISF to fall back to, so the line is left out.
+            profile?.let {
+                val isfForCarbs = IsfForCarbs.load(persistenceLayer, now, now).isfMgdl(it, now)
                 lines.add(rh.gs(CoreUiStrings.isf_for_carbs, profileUtil.fromMgdlToUnits(isfForCarbs, units)))
             }
             if (config.APS) {

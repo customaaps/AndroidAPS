@@ -1,7 +1,7 @@
 [
   {
-    "resource": "core/interfaces/src/androidMain/res/values/time_frame_hours_minutes",
-    "text": "%1$dh %2$d\\'",
+    "resource": "core/interfaces/src/androidMain/res/values/mins",
+    "text": "%1$d min",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -20,8 +20,8 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "core/interfaces/src/androidMain/res/values/mins",
-    "text": "%1$d min",
+    "resource": "core/interfaces/src/androidMain/res/values/time_frame_hours_minutes",
+    "text": "%1$dh %2$d\\'",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -30,8 +30,33 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
+    "resource": "core/keys/src/androidMain/res/values/pref_title_bt_watchdog",
+    "text": "BT Watchdog",
+    "reason": "Product name, protocol name or abbreviation; kept in Latin by user request."
+  },
+  {
     "resource": "core/keys/src/androidMain/res/values/smscommunicator_allowednumbers_summary",
     "text": "+XXXXXXXXXX;+YYYYYYYYYY",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/aaps",
+    "text": "AAPS",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/abs_insulin_shortname",
+    "text": "ABS",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/activity_shortname",
+    "text": "ACT",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/basal_short",
+    "text": "BAS",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -45,78 +70,23 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "core/ui/src/androidMain/res/values/openaps",
-    "text": "OpenAPS",
+    "resource": "core/ui/src/androidMain/res/values/bgi_shortname",
+    "text": "-BGI",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "core/ui/src/androidMain/res/values/openaps_short",
-    "text": "OAPS",
+    "resource": "core/ui/src/androidMain/res/values/deviation_shortname",
+    "text": "DEV",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "core/ui/src/androidMain/res/values/format_mins",
-    "text": "%1$d min",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/ic_short",
-    "text": "IC",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/pump_insulin_cu",
-    "text": "%1$.2f\\u00a0CU",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/pump_insulin_cu1",
-    "text": "%1$.1f\\u00a0CU",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/hba1c",
-    "text": "HbA1c:",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/aaps",
-    "text": "AAPS",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/ns",
-    "text": "NS",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/smb_shortname",
-    "text": "SMB",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/tdd_short",
-    "text": "TDD",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/sms",
-    "text": "SMS",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/wizard_bg_label",
-    "text": "BG",
+    "resource": "core/ui/src/androidMain/res/values/devslope_shortname",
+    "text": "DEVSLOPE",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
     "resource": "core/ui/src/androidMain/res/values/eat_reminder_extend",
     "text": "+%1$d min",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/ok",
-    "text": "OK",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -130,43 +100,13 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "core/ui/src/androidMain/res/values/basal_short",
-    "text": "BAS",
+    "resource": "core/ui/src/androidMain/res/values/format_mins",
+    "text": "%1$d min",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "core/ui/src/androidMain/res/values/predictions_shortname",
-    "text": "PRED",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/basal_shortname",
-    "text": "BAS",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/deviation_shortname",
-    "text": "DEV",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/activity_shortname",
-    "text": "ACT",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/bgi_shortname",
-    "text": "-BGI",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/abs_insulin_shortname",
-    "text": "ABS",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/devslope_shortname",
-    "text": "DEVSLOPE",
+    "resource": "core/ui/src/androidMain/res/values/hba1c",
+    "text": "HbA1c:",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -175,13 +115,63 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
+    "resource": "core/ui/src/androidMain/res/values/ic_short",
+    "text": "IC",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/ns",
+    "text": "NS",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/ok",
+    "text": "OK",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/openaps",
+    "text": "OpenAPS",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/openaps_short",
+    "text": "OAPS",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/predictions_shortname",
+    "text": "PRED",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/pump_insulin_cu",
+    "text": "%1$.2f\\u00a0CU",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/pump_insulin_cu1",
+    "text": "%1$.1f\\u00a0CU",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
     "resource": "core/ui/src/androidMain/res/values/sensitivity_shortname",
     "text": "SENS%",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "core/ui/src/androidMain/res/values/variable_sensitivity_shortname",
-    "text": "VSENS",
+    "resource": "core/ui/src/androidMain/res/values/smb_shortname",
+    "text": "SMB",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/sms",
+    "text": "SMS",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/tdd_short",
+    "text": "TDD",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -240,8 +230,13 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "core/ui/src/androidMain/res/values/cr_short",
-    "text": "CR",
+    "resource": "core/ui/src/androidMain/res/values/variable_sensitivity_shortname",
+    "text": "VSENS",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "core/ui/src/androidMain/res/values/wizard_bg_label",
+    "text": "BG",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -250,13 +245,18 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "plugins/aps/src/androidMain/res/values/openapssmb",
-    "text": "OpenAPS SMB",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+    "resource": "plugins/aps/src/androidMain/res/values/dynisf_settings_title",
+    "text": "DynamicISF",
+    "reason": "Algorithm name, shown as the algorithm calls itself."
   },
   {
     "resource": "plugins/aps/src/androidMain/res/values/openaps_auto_isf",
     "text": "Auto ISF",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "plugins/aps/src/androidMain/res/values/openapssmb",
+    "text": "OpenAPS SMB",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -275,23 +275,58 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
+    "resource": "plugins/constraints/src/androidMain/res/values/insulin_novorapid",
+    "text": "NovoRapid®/Novolog®",
+    "reason": "Insulin brand name, the brand is not translated."
+  },
+  {
+    "resource": "plugins/source/sibionics/src/androidMain/res/values/sibionics_permission_bluetooth_title",
+    "text": "Bluetooth",
+    "reason": "Product name, protocol name or abbreviation; kept in Latin by user request."
+  },
+  {
+    "resource": "plugins/source/sibionics/src/androidMain/res/values/sibionics_variant_chinese",
+    "text": "Sibionics GS1 CN",
+    "reason": "Product name, protocol name or abbreviation; kept in Latin by user request."
+  },
+  {
+    "resource": "plugins/source/sibionics/src/androidMain/res/values/sibionics_variant_eu",
+    "text": "Sibionics GS1 EU",
+    "reason": "Product name, protocol name or abbreviation; kept in Latin by user request."
+  },
+  {
+    "resource": "plugins/source/sibionics/src/androidMain/res/values/sibionics_variant_gs3",
+    "text": "Sibionics GS3",
+    "reason": "Product name, protocol name or abbreviation; kept in Latin by user request."
+  },
+  {
+    "resource": "plugins/source/sibionics/src/androidMain/res/values/sibionics_variant_hematonix",
+    "text": "Hematonix",
+    "reason": "Product name, protocol name or abbreviation; kept in Latin by user request."
+  },
+  {
+    "resource": "plugins/source/sibionics/src/androidMain/res/values/sibionics_variant_sibionics2",
+    "text": "Sibionics 2",
+    "reason": "Product name, protocol name or abbreviation; kept in Latin by user request."
+  },
+  {
+    "resource": "plugins/source/src/androidMain/res/values/dexcom_app_patched",
+    "text": "BYODA",
+    "reason": "App name, kept as the app shows it."
+  },
+  {
     "resource": "plugins/source/src/androidMain/res/values/glimp",
     "text": "Glimp",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
+    "resource": "plugins/source/src/androidMain/res/values/instara_app",
+    "text": "Instara",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
     "resource": "plugins/source/src/androidMain/res/values/mm640g",
     "text": "MM640g",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "plugins/source/src/androidMain/res/values/poctech",
-    "text": "Poctech",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "plugins/source/src/androidMain/res/values/syai_tag_app",
-    "text": "Syai/Ottai",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -305,13 +340,23 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "plugins/source/src/androidMain/res/values/instara_app",
-    "text": "Instara",
+    "resource": "plugins/source/src/androidMain/res/values/permission_dexcom_title",
+    "text": "Dexcom CGM",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "plugins/source/src/androidMain/res/values/permission_dexcom_title",
-    "text": "Dexcom CGM",
+    "resource": "plugins/source/src/androidMain/res/values/poctech",
+    "text": "Poctech",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "plugins/source/src/androidMain/res/values/syai_tag_app",
+    "text": "Syai/Ottai",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "plugins/sync/src/androidMain/res/values/aps",
+    "text": "APS",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -325,23 +370,23 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "plugins/sync/src/androidMain/res/values/ns_client_v3_title",
-    "text": "NSClientV3",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "plugins/sync/src/androidMain/res/values/tidepool",
-    "text": "Tidepool",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
     "resource": "plugins/sync/src/androidMain/res/values/garmin",
     "text": "Garmin",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "plugins/sync/src/androidMain/res/values/aps",
-    "text": "APS",
+    "resource": "plugins/sync/src/androidMain/res/values/ns_client_v3_title",
+    "text": "NSClientV3",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "plugins/sync/src/androidMain/res/values/permission_sms_title",
+    "text": "SMS",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "plugins/sync/src/androidMain/res/values/sms_iob",
+    "text": "IOB:",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -355,14 +400,14 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "plugins/sync/src/androidMain/res/values/sms_iob",
-    "text": "IOB:",
+    "resource": "plugins/sync/src/androidMain/res/values/tidepool",
+    "text": "Tidepool",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "plugins/sync/src/androidMain/res/values/permission_sms_title",
-    "text": "SMS",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+    "resource": "plugins/sync/src/androidMain/res/values/xdrip",
+    "text": "xDrip+",
+    "reason": "App name, kept as the app shows it."
   },
   {
     "resource": "pump/carelevo/src/main/res/values/carelevo",
@@ -372,6 +417,16 @@
   {
     "resource": "pump/carelevo/src/main/res/values/common_btn_ok",
     "text": "OK",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "pump/carelevo/src/main/res/values/common_label_unit_value_dose_per_speed_with_space",
+    "text": "%.2f U/hr",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "pump/carelevo/src/main/res/values/common_label_unit_value_duration_hour",
+    "text": "%d hrs",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -385,13 +440,18 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "pump/carelevo/src/main/res/values/common_label_unit_value_duration_hour",
-    "text": "%d hrs",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+    "resource": "pump/combov2/src/main/res/values/combov2_plugin_name",
+    "text": "Accu-Chek Combo",
+    "reason": "Product name, protocol name or abbreviation; kept in Latin by user request."
   },
   {
-    "resource": "pump/carelevo/src/main/res/values/common_label_unit_value_dose_per_speed_with_space",
-    "text": "%.2f U/hr",
+    "resource": "pump/combov2/src/main/res/values/combov2_title",
+    "text": "Accu-Chek Combo v2",
+    "reason": "Product name, protocol name or abbreviation; kept in Latin by user request."
+  },
+  {
+    "resource": "pump/dana/common/src/main/res/values/danarpump",
+    "text": "DanaR",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -400,18 +460,8 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "pump/dana/common/src/main/res/values/danarpump",
-    "text": "DanaR",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
     "resource": "pump/dana/common/src/main/res/values/danarv2pump",
     "text": "DanaRv2",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "pump/diaconn/src/main/res/values/diaconn_g8_pump",
-    "text": "Diaconn G8",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -455,13 +505,18 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
+    "resource": "pump/diaconn/src/main/res/values/diaconn_g8_pump",
+    "text": "Diaconn G8",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
     "resource": "pump/eopatch/src/main/res/values/eopatch",
     "text": "EOPatch2",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "pump/equil/src/main/res/values/equil_name",
-    "text": "Equil",
+    "resource": "pump/equil/src/main/res/values/equil_bolus_speed_12",
+    "text": "12 U/min",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -475,8 +530,8 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "pump/equil/src/main/res/values/equil_bolus_speed_12",
-    "text": "12 U/min",
+    "resource": "pump/equil/src/main/res/values/equil_name",
+    "text": "Equil",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -485,23 +540,23 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "pump/medtronic/src/main/res/values/medtronic_pump_type_554_eu",
-    "text": "554 (EU Fw. <= 2.6A)",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "pump/medtronic/src/main/res/values/medtronic_pump_type_754_eu",
-    "text": "754 (EU Fw. <= 2.6A)",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
     "resource": "pump/medtronic/src/main/res/values/medtronic_pump_type_554_ca",
     "text": "554 (CA Fw. <= 2.7A)",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
+    "resource": "pump/medtronic/src/main/res/values/medtronic_pump_type_554_eu",
+    "text": "554 (EU Fw. <= 2.6A)",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
     "resource": "pump/medtronic/src/main/res/values/medtronic_pump_type_754_ca",
     "text": "754 (CA Fw. <= 2.7A)",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "pump/medtronic/src/main/res/values/medtronic_pump_type_754_eu",
+    "text": "754 (EU Fw. <= 2.6A)",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -515,23 +570,38 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "pump/rileylink/src/main/res/values/rileylink_title",
-    "text": "RileyLink",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
     "resource": "pump/rileylink/src/main/res/values/rileylink_firmware_version_value",
     "text": "BLE113: %1$s\\nCC110: %2$s",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "ui/src/androidMain/res/values/dexcom_tir",
-    "text": "Dexcom TIR",
+    "resource": "pump/rileylink/src/main/res/values/rileylink_target_device_omnipod",
+    "text": "Omnipod (Eros)",
+    "reason": "Product name, protocol name or abbreviation; kept in Latin by user request."
+  },
+  {
+    "resource": "pump/rileylink/src/main/res/values/rileylink_title",
+    "text": "RileyLink",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "ui/src/androidMain/res/layout/widget_glucose_circle_preview.xml#text",
+    "text": "1 min",
+    "reason": "Static widget-picker preview sample, consisting only of a number and the abbreviated unit min; preserved by user request."
+  },
+  {
+    "resource": "ui/src/androidMain/res/values/aaps_smb_icon_label",
+    "text": "SMB",
+    "reason": "Abbreviation for a super micro bolus; the AAPS community uses SMB in every language."
   },
   {
     "resource": "ui/src/androidMain/res/values/agp",
     "text": "AGP",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "ui/src/androidMain/res/values/agp_cv",
+    "text": "CV",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -550,16 +620,6 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "ui/src/androidMain/res/values/agp_cv",
-    "text": "CV",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "ui/src/androidMain/res/values/cgp_tor",
-    "text": "ToR",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
     "resource": "ui/src/androidMain/res/values/cgp_cv",
     "text": "\\%CV",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
@@ -570,23 +630,18 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
+    "resource": "ui/src/androidMain/res/values/cgp_tor",
+    "text": "ToR",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "ui/src/androidMain/res/values/dexcom_tir",
+    "text": "Dexcom TIR",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
     "resource": "ui/src/androidMain/res/values/scene_cat_aaps",
     "text": "AAPS",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "ui/src/androidMain/res/values/wizard_calc_with_isf",
-    "text": "%1$s (ISF: %2$s)",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "ui/src/androidMain/res/values/wizard_calc_with_ic",
-    "text": "%1$s (IC: %2$s)",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "ui/src/androidMain/res/values/wizard_calc_carbs_with_ic",
-    "text": "%1$s %2$s (IC: %3$s)",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -600,6 +655,21 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
+    "resource": "ui/src/androidMain/res/values/wizard_calc_carbs_with_ic",
+    "text": "%1$s %2$s (IC: %3$s)",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "ui/src/androidMain/res/values/wizard_calc_with_ic",
+    "text": "%1$s (IC: %2$s)",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
+    "resource": "ui/src/androidMain/res/values/wizard_calc_with_isf",
+    "text": "%1$s (ISF: %2$s)",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
+  },
+  {
     "resource": "wear/src/main/res/values/activity_IOB",
     "text": "IOB",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
@@ -610,13 +680,48 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
+    "resource": "wear/src/main/res/values/complication_tap_action_values",
+    "text": "default\n        menu\n        wizard\n        bolus\n        ecarb\n        status\n        running_mode\n        none",
+    "reason": "Stored preference values / wire identifiers. Labels are localized through the companion entries array; changing these values would change behavior."
+  },
+  {
+    "resource": "wear/src/main/res/values/digitalstyle_color_values",
+    "text": "red\n        pink\n        purple\n        deeppurple\n        indigo\n        blue\n        lightblue\n        cyan\n        teal\n        green\n        lightgreen\n        lime\n        yellow\n        amber\n        orange\n        deeporange\n        brown\n        gray\n        bluegray\n        white\n        multicolor",
+    "reason": "Stored preference values / wire identifiers. Labels are localized through the companion entries array; changing these values would change behavior."
+  },
+  {
+    "resource": "wear/src/main/res/values/digitalstyle_styles_values",
+    "text": "none\n        minimal\n        shape\n        full",
+    "reason": "Stored preference values / wire identifiers. Labels are localized through the companion entries array; changing these values would change behavior."
+  },
+  {
     "resource": "wear/src/main/res/values/loop_status_profile_timeshift_value",
     "text": "%1$+dh",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "wear/src/main/res/values/wizard_settings_format",
-    "text": "IC: %1$s | ISF: %2$s",
+    "resource": "wear/src/main/res/values/loop_status_smb_text",
+    "text": "SMB",
+    "reason": "Abbreviation for a super micro bolus; the AAPS community uses SMB in every language."
+  },
+  {
+    "resource": "wear/src/main/res/values/tile_action_values",
+    "text": "wizard\n        treatment\n        bolus\n        carbs\n        ecarbs\n        temp_target\n        profile_switch\n        none",
+    "reason": "Stored preference values / wire identifiers. Labels are localized through the companion entries array; changing these values would change behavior."
+  },
+  {
+    "resource": "wear/src/main/res/values/tile_tempt_values",
+    "text": "activity\n        eating_soon\n        hypo\n        manual\n        cancel\n        none",
+    "reason": "Stored preference values / wire identifiers. Labels are localized through the companion entries array; changing these values would change behavior."
+  },
+  {
+    "resource": "wear/src/main/res/values/watchface_simplify_ui_values",
+    "text": "off\n        charging\n        ambient\n        ambient_charging",
+    "reason": "Stored preference values / wire identifiers. Labels are localized through the companion entries array; changing these values would change behavior."
+  },
+  {
+    "resource": "wear/src/main/res/values/wizard_carbs_with_time",
+    "text": "%1$d g (%2$s min)",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -630,18 +735,8 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "wear/src/main/res/values/wizard_result_iob",
-    "text": "IOB",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
     "resource": "wear/src/main/res/values/wizard_result_cob",
     "text": "COB (%1$.1f g)",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "wear/src/main/res/values/wizard_carbs_with_time",
-    "text": "%1$d g (%2$s min)",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
@@ -650,38 +745,13 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "wear/src/main/res/values/complication_tap_action_values",
-    "text": "default\n        menu\n        wizard\n        bolus\n        ecarb\n        status\n        running_mode\n        none",
-    "reason": "Stored preference values / wire identifiers. Labels are localized through the companion entries array; changing these values would change behavior."
+    "resource": "wear/src/main/res/values/wizard_result_iob",
+    "text": "IOB",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "wear/src/main/res/values/watchface_simplify_ui_values",
-    "text": "off\n        charging\n        ambient\n        ambient_charging",
-    "reason": "Stored preference values / wire identifiers. Labels are localized through the companion entries array; changing these values would change behavior."
-  },
-  {
-    "resource": "wear/src/main/res/values/tile_action_values",
-    "text": "wizard\n        treatment\n        bolus\n        carbs\n        ecarbs\n        temp_target\n        profile_switch\n        none",
-    "reason": "Stored preference values / wire identifiers. Labels are localized through the companion entries array; changing these values would change behavior."
-  },
-  {
-    "resource": "wear/src/main/res/values/tile_tempt_values",
-    "text": "activity\n        eating_soon\n        hypo\n        manual\n        cancel\n        none",
-    "reason": "Stored preference values / wire identifiers. Labels are localized through the companion entries array; changing these values would change behavior."
-  },
-  {
-    "resource": "wear/src/main/res/values/digitalstyle_styles_values",
-    "text": "none\n        minimal\n        shape\n        full",
-    "reason": "Stored preference values / wire identifiers. Labels are localized through the companion entries array; changing these values would change behavior."
-  },
-  {
-    "resource": "wear/src/main/res/values/digitalstyle_color_values",
-    "text": "red\n        pink\n        purple\n        deeppurple\n        indigo\n        blue\n        lightblue\n        cyan\n        teal\n        green\n        lightgreen\n        lime\n        yellow\n        amber\n        orange\n        deeporange\n        brown\n        gray\n        bluegray\n        white\n        multicolor",
-    "reason": "Stored preference values / wire identifiers. Labels are localized through the companion entries array; changing these values would change behavior."
-  },
-  {
-    "resource": "ui/src/androidMain/res/layout/widget_glucose_circle_preview.xml#text",
-    "text": "1 min",
-    "reason": "Static widget-picker preview sample, consisting only of a number and the abbreviated unit min; preserved by user request."
+    "resource": "wear/src/main/res/values/wizard_settings_format",
+    "text": "IC: %1$s | ISF: %2$s",
+    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   }
 ]

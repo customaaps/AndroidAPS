@@ -84,11 +84,15 @@ class AndroidSystemNotificationPlatform(
     override fun show(notification: AapsNotification, title: String) {
         ensureStarted()
         if (notification.level == NotificationLevel.URGENT && notification.sound != null) {
+            // Since Android 14 ongoing notifications can be swiped away from the shade.
+            // Dismissing on swipe stops AlarmSoundPlayer for actionless alarms; alarms carrying
+            // unanswered actions stay alive on swipe, matching IosSystemNotificationPlatform.
             alarmNotificationManager().postSilentAlarmNotification(
                 notificationKey = notification.instanceKey,
                 title = title,
                 body = notification.text,
-                urgent = true
+                urgent = true,
+                deleteIntent = if (notification.actions.isEmpty()) deleteIntent(notification.instanceKey) else null
             )
         } else if (preferences.get(BooleanKey.AlertUrgentAsAndroidNotification) && notification.actions.isEmpty()) {
             raiseSystemNotification(notification, title)
@@ -177,7 +181,10 @@ class AndroidSystemNotificationPlatform(
     }
 
     private fun deleteIntent(instanceKey: Int): PendingIntent {
-        val intent = Intent(NotificationManager.DISMISS_ACTION).putExtra(EXTRA_INSTANCE_KEY, instanceKey)
+        // With a package the broadcast is explicit. An implicit one from a PendingIntent never reaches the
+        // dismiss receiver, which is registered as not exported, on Android 14 and newer: the swipe in the
+        // tray or on the watch took the system notification away, but the registry kept it.
+        val intent = Intent(NotificationManager.DISMISS_ACTION).setPackage(context.packageName).putExtra(EXTRA_INSTANCE_KEY, instanceKey)
         return PendingIntent.getBroadcast(
             context, instanceKey, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )

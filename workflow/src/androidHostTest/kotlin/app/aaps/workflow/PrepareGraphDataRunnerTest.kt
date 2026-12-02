@@ -1,24 +1,30 @@
 package app.aaps.workflow
 
+import app.aaps.core.data.iob.InMemoryGlucoseValue
 import app.aaps.core.data.model.CA
 import app.aaps.core.data.model.GV
+import app.aaps.core.data.model.SourceSensor
+import app.aaps.core.data.model.TrendArrow
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.aps.AutosensData
 import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.aps.IobTotal
 import app.aaps.core.interfaces.aps.Sensitivity
+import app.aaps.core.interfaces.calibration.Calibration
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.IobCobCalculator
-import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.overview.OverviewData
 import app.aaps.core.interfaces.overview.graph.ActivityGraphData
 import app.aaps.core.interfaces.overview.graph.BgDataPoint
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.overview.graph.TimeRange
+import app.aaps.core.interfaces.overview.liveGraphWindowEnd
 import app.aaps.core.interfaces.profiling.Profiler
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventBucketedDataCreated
+import app.aaps.core.interfaces.smoothing.Smoothing
 import app.aaps.core.interfaces.workflow.CalculationSignalsEmitter
 import app.aaps.core.interfaces.workflow.CalculationWorkflow.ProgressData
 import app.aaps.core.objects.workflow.WorkOutcome
@@ -39,13 +45,13 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.test.assertIs
+import kotlin.time.Instant
 
 class PrepareGraphDataRunnerTest : TestBaseWithProfile() {
 
     @Mock lateinit var workflowChainData: WorkflowChainData
     @Mock lateinit var persistenceLayer: PersistenceLayer
     @Mock lateinit var profiler: Profiler
-    @Mock lateinit var processedDeviceStatusData: ProcessedDeviceStatusData
     @Mock lateinit var mockedRxBus: RxBus
     @Mock lateinit var sensitivity: Sensitivity
     @Mock lateinit var dataAds: AutosensDataStore
@@ -59,17 +65,17 @@ class PrepareGraphDataRunnerTest : TestBaseWithProfile() {
     private fun runner() =
         PrepareGraphDataRunner(
             aapsLogger, workflowChainData, dateUtil, mockedRxBus, persistenceLayer,
-            activePlugin, profileFunction, profileUtil, preferences, config, profiler, decimalFormatter,
-            processedDeviceStatusData, TestScope(), autosensDataProvider
+            activePlugin, profileFunction, profileUtil, preferences, profiler, decimalFormatter,
+            fabricPrivacy, TestScope(), autosensDataProvider
         )
 
     // The runner asks this between phases; nothing in these tests stops a run part way.
     private suspend fun run() = runner().run(job = "main", generation = 1L, isStopped = { false })
 
-    private fun buildData(bgDataReload: Boolean, emitFinalProgress: Boolean) =
+    private fun buildData(bgDataReload: Boolean, emitFinalProgress: Boolean, liveWindow: Boolean = false, window: OverviewData = overviewData) =
         PrepareGraphData(
             iobCobCalculator = dataIobCob,
-            overviewData = overviewData,
+            overviewData = window,
             cache = cache,
             signals = signals,
             reason = "test",
@@ -77,8 +83,11 @@ class PrepareGraphDataRunnerTest : TestBaseWithProfile() {
             bgDataReload = bgDataReload,
             limitDataToOldestAvailable = false,
             triggeredByNewBG = false,
-            emitFinalProgress = emitFinalProgress
+            emitFinalProgress = emitFinalProgress,
+            liveWindow = liveWindow
         )
+
+    private class Window(override var toTime: Long, override var fromTime: Long, override var endTime: Long) : OverviewData
 
     @BeforeEach
     fun setup() {
@@ -107,6 +116,33 @@ class PrepareGraphDataRunnerTest : TestBaseWithProfile() {
     }
 
     private fun carbsAt(vararg timestamps: Long) = timestamps.map { CA(timestamp = it, amount = 10.0, duration = 0) }
+
+    @Test
+    fun `calibration reaches both standard and sensor cadence readings`() = runTest {
+        val standard = mutableListOf(InMemoryGlucoseValue(T.mins(60).msecs(), 100.0))
+        val native = mutableListOf(InMemoryGlucoseValue(T.mins(61).msecs(), 105.0))
+        val calibration = mock<Calibration>()
+        val smoothing = mock<Smoothing>()
+        whenever(activePlugin.activeCalibration).thenReturn(calibration)
+        whenever(activePlugin.activeSmoothing).thenReturn(smoothing)
+        whenever(calibration.calibrate(any(), any())).thenAnswer { call ->
+            call.getArgument<MutableList<InMemoryGlucoseValue>>(0).onEach { it.calibrated = it.value + 10.0 }
+        }
+        whenever(smoothing.smooth(any())).thenAnswer { call -> call.getArgument(0) }
+        whenever(dataAds.bucketedData).thenReturn(standard)
+        whenever(dataAds.bucketedDataNative).thenReturn(native)
+        whenever(workflowChainData.prepareFor(any(), any())).thenReturn(buildData(bgDataReload = true, emitFinalProgress = false))
+        stubSuspendCalls()
+
+        runner().run(job = "main", generation = 1L, isStopped = { true })
+
+        val readings = argumentCaptor<MutableList<InMemoryGlucoseValue>>()
+        verify(dataAds).bucketedData = readings.capture()
+        assertThat(readings.lastValue.single().recalculated).isEqualTo(110.0)
+        verify(dataAds).bucketedDataNative = readings.capture()
+        assertThat(readings.lastValue.single().recalculated).isEqualTo(115.0)
+        assertThat(native.single().recalculated).isEqualTo(105.0)
+    }
 
     @Test
     fun `a bucket takes the carbs of its own five minutes`() {
@@ -169,6 +205,55 @@ class PrepareGraphDataRunnerTest : TestBaseWithProfile() {
     }
 
     /**
+     * #5662: the loop runs only after a prepare phase that succeeded, and it needs nothing the graph steps
+     * write. An error in a graph step must cost the graph, not the loop run for this glucose reading.
+     */
+    @Test
+    fun `an error in a graph step does not fail the phase`() = runTest {
+        stubSuspendCalls()
+        val error = IllegalStateException("broken readings")
+        whenever(persistenceLayer.getBgReadingsDataFromTimeToTime(any(), any(), any())).thenThrow(error)
+        whenever(workflowChainData.prepareFor(any(), any())).thenReturn(buildData(bgDataReload = false, emitFinalProgress = true))
+
+        val result = run()
+
+        assertIs<WorkOutcome.Success>(result)
+        // The steps after it still ran
+        verify(cache).updateIobGraph(any())
+        verify(signals).emitProgress(eq(ProgressData.DRAW_FINAL), any())
+        verify(fabricPrivacy).logException(error)
+    }
+
+    @Test
+    fun `an error in the IOB graph step does not fail the phase`() = runTest {
+        stubSuspendCalls()
+        val error = IllegalStateException("broken prediction")
+        whenever(dataIobCob.calculateIobArrayForSMB(any(), any(), any(), any())).thenThrow(error)
+        whenever(workflowChainData.prepareFor(any(), any())).thenReturn(buildData(bgDataReload = false, emitFinalProgress = true))
+
+        val result = run()
+
+        assertIs<WorkOutcome.Success>(result)
+        verify(signals).emitProgress(eq(ProgressData.DRAW_FINAL), any())
+        verify(fabricPrivacy).logException(error)
+    }
+
+    /** The loop needs the IOB and COB pass, so an error there must still fail the phase, and the loop must not run. */
+    @Test
+    fun `an error in the IOB and COB pass still fails the phase`() = runTest {
+        stubSuspendCalls()
+        val error = IllegalStateException("broken IOB")
+        whenever(profileFunction.isProfileValid(any())).thenThrow(error)
+        whenever(workflowChainData.prepareFor(any(), any())).thenReturn(buildData(bgDataReload = false, emitFinalProgress = true))
+
+        val thrown = runCatching { run() }.exceptionOrNull()
+
+        assertThat(thrown).isSameInstanceAs(error)
+        // Reported by the executor, which turns the throw into a failed phase
+        verify(fabricPrivacy, never()).logException(any())
+    }
+
+    /**
      * The prepare pass runs before the one that knows the horizon, so it has to leave the horizon
      * alone. When it wrote `endTime = toTime` instead, the future activity stopped at the next full
      * hour while the axis went on to the newest prediction.
@@ -199,6 +284,49 @@ class PrepareGraphDataRunnerTest : TestBaseWithProfile() {
         verify(cache).updateActivityGraph(activity.capture())
         assertThat(activity.lastValue.activityPrediction.last().timestamp).isGreaterThan(toTime)
         assertThat(activity.lastValue.activityPrediction.last().timestamp).isAtMost(horizon)
+    }
+
+    /**
+     * #5614: the first run after the clock passed the window of the run before drew with that old window, so the
+     * newest reading was missing from the graph until the next one. The post pass, which moved the window on, runs
+     * only after the readings are picked.
+     */
+    @Test
+    fun `a live run moves the window on before it picks the readings`() = runTest {
+        stubSuspendCalls()
+        val reading = now - T.mins(1).msecs()
+        // The window of a run more than an hour ago, as its post pass left it
+        val oldToTime = now - T.mins(30).msecs()
+        val window = Window(toTime = oldToTime, fromTime = oldToTime - T.hours(24).msecs(), endTime = oldToTime)
+        val gv = GV(timestamp = reading, value = 150.0, raw = null, noise = null, trendArrow = TrendArrow.FLAT, sourceSensor = SourceSensor.UNKNOWN)
+        whenever(persistenceLayer.getBgReadingsDataFromTimeToTime(any(), any(), any())).thenReturn(listOf(gv))
+        whenever(dataAds.getBucketedDataTableCopy()).thenReturn(mutableListOf(InMemoryGlucoseValue(timestamp = reading, value = 150.0)))
+        whenever(workflowChainData.prepareFor(any(), any())).thenReturn(buildData(bgDataReload = false, emitFinalProgress = false, liveWindow = true, window = window))
+
+        run()
+
+        assertThat(window.toTime).isEqualTo(liveGraphWindowEnd(Instant.fromEpochMilliseconds(now), SystemTimeZone.current()))
+        val readings = argumentCaptor<List<BgDataPoint>>()
+        verify(cache).updateBgReadings(readings.capture())
+        assertThat(readings.lastValue.map { it.timestamp }).containsExactly(reading)
+        val bucketed = argumentCaptor<List<BgDataPoint>>()
+        verify(cache).updateBucketedData(bucketed.capture())
+        assertThat(bucketed.lastValue.map { it.timestamp }).containsExactly(reading)
+    }
+
+    /** The history browser sets its own window, a day in the past: a run must leave it there. */
+    @Test
+    fun `a history run keeps its own window`() = runTest {
+        stubSuspendCalls()
+        val dayBefore = now - T.days(1).msecs()
+        val window = Window(toTime = dayBefore, fromTime = dayBefore - T.hours(24).msecs(), endTime = dayBefore)
+        whenever(workflowChainData.prepareFor(any(), any())).thenReturn(buildData(bgDataReload = false, emitFinalProgress = true, liveWindow = false, window = window))
+
+        run()
+
+        assertThat(window.toTime).isEqualTo(dayBefore)
+        assertThat(window.fromTime).isEqualTo(dayBefore - T.hours(24).msecs())
+        assertThat(window.endTime).isEqualTo(dayBefore)
     }
 
     @Test

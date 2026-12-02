@@ -43,8 +43,9 @@ class ConfigImplTest {
     @Test fun engineeringFileStillEnablesModeWhenSwitchIsOff() {
         val directory = mock<DocumentFile>()
         val marker = mock<DocumentFile>()
+        whenever(marker.name).thenReturn("engineering_mode")
         whenever(files.ensureExtraDirExists()).thenReturn(directory)
-        whenever(directory.findFile("engineering_mode")).thenReturn(marker)
+        whenever(directory.listFiles()).thenReturn(arrayOf(marker))
         store.putBoolean(BooleanKey.EngineeringMode.key, false)
         assertThat(config().isEngineeringMode()).isTrue()
     }

@@ -156,6 +156,7 @@ current_sequence_number|MedtrumIntNonKey|true
 daily_max_insulin|MedtrumIntKey|true
 dana_ble5_pairingkey%s|DanaStringComposedKey|true
 dana_rs_bt_selector|DanaIntentKey|false
+danar_bolus_in_progress|DanaStringNonKey|false
 danar_bt_name|DanaStringNonKey|true
 danar_password|DanaIntNonKey|true
 danar_useextended|DanaBooleanKey|true
@@ -464,6 +465,7 @@ rs_logcanulachange|DanaBooleanKey|true
 rs_loginsulinchange|DanaBooleanKey|true
 scan_on_connection_error|MedtrumBooleanKey|true
 scene_definitions|StringNonKey|true
+search_history|StringNonKey|false
 sensitivity_raises_target|BooleanKey|true
 set_neutral_temps|MedtronicBooleanPreferenceKey|true
 settings_password|StringKey|true
@@ -476,6 +478,13 @@ show_insulin_button|BooleanKey|true
 show_notes_entry_dialogs|BooleanKey|true
 show_treatment_button|BooleanKey|true
 show_wizard_button|BooleanKey|true
+sibionics_algorithm_selection|SibionicsAdvancedKey|true
+sibionics_auto_reset_days|SibionicsAdvancedKey|true
+sibionics_ble_address|SibionicsPluginKey|true
+sibionics_qr_payload|SibionicsPluginKey|true
+sibionics_registry_state_v1|SibionicsRegistryKey|true
+sibionics_sensitivity_override|SibionicsAdvancedKey|true
+sibionics_variant|SibionicsPluginKey|true
 simple_mode|BooleanKey|true
 site_rotation_manage_cgm|BooleanKey|true
 site_rotation_manage_pump|BooleanKey|true
@@ -485,6 +494,7 @@ smbinterval|IntKey|true
 smbmaxminutes|IntKey|true
 smscommunicator_allowednumbers|StringKey|true
 smscommunicator_enable_otp|BooleanKey|true
+smscommunicator_notify_profile_change|BooleanKey|true
 smscommunicator_otp_password|StringKey|true
 smscommunicator_otp_secret|StringNonKey|true
 smscommunicator_otp_setup|SmsIntentKey|false

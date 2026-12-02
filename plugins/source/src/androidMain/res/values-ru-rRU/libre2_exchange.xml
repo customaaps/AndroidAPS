@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="libre2_exchange">Обмен данными</string>
+    <string name="libre2_xdrip_export">Отправлять в xDrip+ на этом телефоне</string>
+    <string name="libre2_xdrip_instructions">В xDrip+ выберите источник данных «xDrip+ Sync Follower». Используйте один способ отправки сахара: этот переключатель или модуль синхронизации xDrip+ в APS.</string>
+    <string name="libre2_libreview_export">Отправлять в LibreView</string>
+    <string name="libre2_libreview_region">Регион LibreView: Россия</string>
+    <string name="libre2_libreview_email">Электронная почта</string>
+    <string name="libre2_libreview_password">Пароль</string>
+    <string name="libre2_libreview_credentials_note">ID аккаунта получается автоматически. Учётные данные зашифрованы на телефоне и не включаются в экспорт настроек. Выгружаются только сахар Libre 2 и время запуска сенсора. Смена электронной почты очищает очередь выгрузки прежнего аккаунта; показания в базе APS сохраняются.</string>
+    <string name="libre2_libreview_account">ID аккаунта: %1$s</string>
+    <string name="libre2_libreview_authenticated">Вход выполнен</string>
+    <string name="libre2_libreview_uploaded">LibreView подтвердил загрузку</string>
+    <string name="libre2_libreview_auth_error">Ошибка входа. Проверьте учётные данные и сохраните исправленный пароль.</string>
+    <string name="libre2_libreview_rate_limit">Слишком много запросов. Повторная попытка не раньше чем через 15 минут.</string>
+    <string name="libre2_libreview_not_checked">Ещё не проверено</string>
+    <string name="libre2_libreview_network_error">Ошибка выгрузки; показания остаются в очереди. Проверьте интернет и повторите позже.</string>
+    <string name="libre2_exchange_storage_error">Не удалось прочитать или сохранить настройки обмена.</string>
+    <string name="libre2_exchange_save">Сохранить</string>
+    <string name="libre2_exchange_close">Закрыть</string>
+    <string name="libre2_recent_readings">Последние показания, сохранённые в APS (время):</string>
+    <string name="libre2_libreview_config_toggle">Включайте и выключайте отправку в «Конфигурация → Связь».</string>
+    <string name="libre2_libreview_waiting_sensor">Не найдены совпадающие NFC-привязка и время запуска сенсора. Сканируйте действующий сенсор Libre 2 в AAPS. Для Nightscout также нужна запись «Замена сенсора» с совпадающим временем запуска.</string>
+    <string name="libre2_libreview_waiting_readings">Вход выполнен. Ожидание новых показаний Libre 2.</string>
+    <string name="libre2_libreview_credentials_required">Введите и сохраните почту и пароль LibreView.</string>
+    <string name="libre2_libreview_uploaded_current">Сервер принял текущие показания; истории в этом запросе нет.</string>
+    <string name="libre2_libreview_uploaded_history">Сервер принял запрос с историей глюкозы. Это не подтверждает её появление в отчётах.</string>
+    <string name="libre2_libreview_accepted_counts">Последний принятый запрос: текущих показаний: %1$d; записей истории: %2$d</string>
+    <string name="libre2_libreview_history_time">Последний принятый запрос с историей: %1$s</string>
+    <string name="libre2_libreview_attempt_counts">Последняя попытка (%1$s): текущих показаний: %2$d; записей истории: %3$d</string>
+    <string name="libre2_libreview_attempt_result">Результат запроса: %1$s</string>
+    <string name="libre2_libreview_result_accepted">Сервер вернул status=0</string>
+    <string name="libre2_libreview_result_sending">Отправка; подтверждение сервера пока не записано</string>
+</resources>

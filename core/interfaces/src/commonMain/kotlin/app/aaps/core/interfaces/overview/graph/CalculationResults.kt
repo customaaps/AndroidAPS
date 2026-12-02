@@ -190,68 +190,20 @@ data class VarSensGraphData(
 )
 
 /**
- * Heart rate graph data: BPM readings from smartwatch or similar device.
- * Each point spans (timestamp - duration) to timestamp.
+ * Heart rate graph data: BPM readings from smartwatch or similar device, as stretches of a line.
+ * A new stretch starts where the device sent nothing for a while, so the line is not drawn across
+ * that time. A point is the start of a reading; the last point of a stretch is the end of its last reading.
  */
 data class HeartRateGraphData(
-    val heartRates: List<GraphDataPoint>
+    val segments: List<List<GraphDataPoint>>
 )
 
 /**
  * Steps count graph data: 5-minute step counts from smartwatch or similar device.
+ * Each point counts the steps from timestamp to timestamp + 5 min.
  */
 data class StepsGraphData(
     val steps: List<GraphDataPoint>
-)
-
-/**
- * Accelerometer-based ISF adjustment graph data (AutoISF component).
- */
-data class AcceIsfGraphData(
-    val acceIsf: List<GraphDataPoint>
-)
-
-/**
- * Blood Glucose-based ISF adjustment graph data (AutoISF component).
- */
-data class BgIsfGraphData(
-    val bgIsf: List<GraphDataPoint>
-)
-
-/**
- * Post-Prandial ISF adjustment graph data (AutoISF component).
- */
-data class PpIsfGraphData(
-    val ppIsf: List<GraphDataPoint>
-)
-
-/**
- * Drift ISF adjustment graph data (AutoISF component).
- */
-data class DriftIsfGraphData(
-    val driftIsf: List<GraphDataPoint>
-)
-
-/**
- * Duration-based ISF adjustment graph data (AutoISF component).
- */
-data class DuraIsfGraphData(
-    val duraIsf: List<GraphDataPoint>
-)
-
-/**
- * Final ISF value graph data (AutoISF component).
- * Result of all ISF adjustments applied together.
- */
-data class FinalIsfGraphData(
-    val finalIsf: List<GraphDataPoint>
-)
-
-/**
- * Effective IOB threshold graph data (AutoISF component).
- */
-data class IobThEffectiveGraphData(
-    val iobThEffective: List<GraphDataPoint>
 )
 
 /**
@@ -466,9 +418,8 @@ data class TbrDisplayData(
     val state: TbrState,
     val timestamp: Long,                 // When TBR started (0 if none)
     val duration: Long,                  // TBR duration in ms (0 if none)
-    val isRunning: Boolean = state != TbrState.NONE,
-    val absoluteRate: Double? = null,
-    val profileRate: Double? = null
+    /** The running rate as a share of the profile basal, in %, or null with no TBR or a profile basal of 0 */
+    val percent: Int? = null
 )
 
 // ============================================================================

@@ -8,6 +8,7 @@
     <string name="time_offset">Retardo</string>
     <string name="values_with_plus" comment="Two items with a plus between them. Example: Bolus + Carbs, or 20 g + eCarbs 10 g / 3 h (+60 min)">%1$s + %2$s</string>
     <string name="status_age_short" comment="Age of a sensor, cannula or battery, short. d=days, h=hours. %1$d=days, %2$d=hours. Example: 2d5h">%1$dd%2$dh</string>
+    <string name="status_age_short_hours" comment="Age of a sensor, cannula or battery, short, used on the first day when there are no full days yet. h=hours. %1$d=hours. Example: 5h">%1$dh</string>
     <!--    Widget-->
     <string name="configure">Configurar la opacidad</string>
     <string name="widget_description">Widget de AAPS</string>
@@ -24,7 +25,7 @@
     <string name="agp_hours" comment="%1$d=number of hours. Example: 24h">%1$dh</string>
     <string name="agp_days" comment="%1$d=number of days. Example: 7d">%1$dd</string>
     <string name="agp_no_data">No hay datos de glucosa disponibles para este rango</string>
-    <string name="agp_load_failed">Error al cargar las estadísticas de AGP. Por favor, intente de nuevo</string>
+    <string name="agp_load_failed">Error al cargar las estadísticas de AGP. Por favor, inténtalo de nuevo</string>
     <string name="agp_chart_description">Gráfico de percentiles de glucosa</string>
     <string name="agp_tir_chart">Gráfico de tiempo en rango</string>
     <string name="agp_percentile_10_90" comment="Glucose percentile band from the 10th to the 90th percentile">10–90%</string>
@@ -40,7 +41,8 @@
     <string name="agp_standard_deviation" comment="Standard deviation of glucose values">SD</string>
     <string name="agp_cv" comment="Coefficient of variation of glucose values">CV</string>
     <string name="agp_available_days">Días</string>
-    <string name="agp_decimal" comment="%1$.1f=numeric AGP value without units, such as eA1c, GMI or days of glucose data. Example: 13.8">%1$.1f</string>
+    <string name="agp_decimal" comment="%1$.1f=numeric AGP value without units, such as days of glucose data. Example: 13.8">%1$.1f</string>
+    <string name="hba1c_mmol_mol" comment="%1$d=HbA1c (or eA1c, GMI) in the IFCC unit mmol/mol, a whole number. Shown under the same value in percent. Example: 48 mmol/mol">%1$d mmol/mol</string>
     <string name="cgp_title">Pentágono de glucosa (CGP) — 14 días</string>
     <string name="cgp_tor" comment="Glucose Pentagon axis: Time out of Range">ToR</string>
     <string name="cgp_cv" comment="Glucose Pentagon axis: Coefficient of Variation">\%CV</string>
@@ -97,7 +99,6 @@
     <string name="aaps_bolus_icon_label">Bolo</string>
     <string name="aaps_carbs_icon_label">Carbohidratos</string>
     <string name="aaps_tbr_icon_label">Basal temporal</string>
-    <string name="aaps_activity_icon_label">Ejercicio</string>
     <string name="aaps_note_icon_label">Nota</string>
     <string name="aaps_automation_icon_label">Automatización</string>
     <string name="aaps_calibration_icon_label">Calibración</string>
@@ -151,7 +152,7 @@
     <string name="label_icon_label">Etiqueta</string>
     <!-- Insulin Management -->
     <string name="missing_insulin_name">Nombre de insulina no especificado</string>
-    <string name="insulin_name_exists">El nombre de insulina %1$s ya existe, seleccione un nombre nuevo</string>
+    <string name="insulin_name_exists">El nombre de insulina %1$s ya existe, selecciona un nombre nuevo</string>
     <string name="insulin_external_update_title">Configuración de insulina cambiada</string>
     <string name="insulin_external_update_message">Un cliente emparejado ha cambiado la configuración de insulina. Pulsa OK para cargar sus cambios y descartar tus ediciones no guardadas, o Cancelar para seguir editando (tu próxima acción de guardar sobrescribirá la suya)</string>
     <string name="insulin_edit_target_gone">Esta insulina se eliminó en otro lugar, por lo que tu edición no se pudo guardar. La lista se ha vuelto a cargar</string>
@@ -178,8 +179,8 @@
     <string name="percentage_label">Porcentaje</string>
     <!-- LoopDialog -->
     <string name="disconnectpump">Desconectar bomba</string>
-    <string name="resume">Resumir</string>
-    <string name="reconnect">Vuelva a conectar la bomba</string>
+    <string name="resume">Reanudar</string>
+    <string name="reconnect">Vuelve a conectar la bomba</string>
     <string name="duration15m">15 min</string>
     <string name="duration30m">30 min</string>
     <string name="duration1h">1 hora</string>
@@ -205,7 +206,7 @@
     <string name="user_entry">Entrada de usuario</string>
     <string name="clone_label">Duplicar</string>
     <string name="a11y_bg_graph_summary" comment="Screen-reader description of the glucose graph, which is drawn and so cannot be read otherwise. %1$s=the recent glucose values newest first, already joined and carrying their unit, %2$s=insulin on board with its label, %3$s=carbs on board with its label. Example: Glucose graph. Recent values 7.2, 7.0, 6.8. IOB: 1.20 U. COB: 45 g">Gráfico de glucosa. Valores recientes %1$s. %2$s. %3$s</string>
-    <string name="a11y_show_controls" comment="Screen-reader name of the invisible area that brings back the top bar, menu and toolbar on a short screen, where they hide by themselves.">Mostrar controles</string>
+    <string name="a11y_show_controls" comment="Screen-reader action of the overview that brings back the top bar, menu and toolbar on a short screen, where they hide by themselves.">Mostrar controles</string>
     <string name="a11y_notifications" comment="Screen-reader name of the notification button on the main screen. %1$d=number of notifications. Example: Notifications: 3">Notificaciones: %1$d</string>
     <string name="a11y_tt_none" comment="Screen-reader state of the temp target chip when no temp target is running; the chip then shows the profile target.">sin objetivo temporal, objetivo del perfil</string>
     <string name="a11y_tt_adjusted" comment="Screen-reader state of the temp target chip when the loop has changed the target; on screen this is only a colour.">ajustado por el lazo</string>
@@ -224,7 +225,6 @@
     <string name="a11y_prediction_name_uam" comment="Spoken name of the prediction for a meal the user did not enter. UAM is the term AAPS users know.">Predicción por UAM</string>
     <string name="a11y_prediction_name_zt" comment="Spoken name of the prediction for what happens with no insulin at all, the zero-temp curve.">Predicción con basal a cero</string>
     <string name="a11y_badge_attention" comment="Screen-reader state of a navigation button that carries a warning badge. On screen the badge is a dot or an exclamation mark, which a screen reader cannot see at all.">acción requerida</string>
-    <string name="a11y_badge_available" comment="Screen-reader state of a navigation button whose badge counts what the user can start right now. %1$d=the count. Example: 3 available">%1$d disponibles</string>
     <string name="a11y_objectives_progress" comment="Screen-reader state of the Objectives navigation button, whose badge shows progress. %1$d=objectives finished, %2$d=objectives in total. Example: 9 of 10 done">%1$d de %2$d completados</string>
     <string name="execute_label" comment="Button that runs the selected quick wizard, which delivers its bolus.">Ejecutar</string>
     <string name="add_new_profile">Añadir nuevo perfil</string>
@@ -294,7 +294,7 @@
     <string name="confirm_treatment">Por favor, confirma el tratamiento</string>
     <string name="recalculate">Recalcular</string>
     <!--    Widget-->
-    <string name="use_black_color">Usar modo oscuro</string>
+    <string name="use_black_color">Usar color negro</string>
     <string name="widget_configuration">Configuración del Widget</string>
     <string name="until_changed">Hasta el cambio</string>
     <!--    Permissions-->
@@ -334,10 +334,10 @@
     <string name="quick_launch_category_quick_wizard">Asistente rápido</string>
     <string name="quick_launch_category_automation">Automatización</string>
     <string name="quick_launch_all_selected">Todos los elementos seleccionados</string>
-    <string name="quick_launch_no_quick_wizard">Agregue entradas al Asistente Rápido para usarlas aquí</string>
-    <string name="quick_launch_no_automation">Cree acciones de automatización de usuario para usarlas aquí</string>
-    <string name="quick_launch_no_tt_presets">Agregue ajustes de objetivos temporales para usarlos aquí</string>
-    <string name="quick_launch_no_profiles">Cree perfiles en Perfil Local para usarlos aquí</string>
+    <string name="quick_launch_no_quick_wizard">Agrega entradas al Asistente Rápido para usarlas aquí</string>
+    <string name="quick_launch_no_automation">Crea acciones de automatización de usuario para usarlas aquí</string>
+    <string name="quick_launch_no_tt_presets">Agrega ajustes de objetivos temporales para usarlos aquí</string>
+    <string name="quick_launch_no_profiles">Crea perfiles en Perfil Local para usarlos aquí</string>
     <string name="quick_launch_edit_profile_preset">Editar ajuste de perfil</string>
     <string name="quick_launch_profile_permanent">Permanente</string>
     <string name="select_arrow">Seleccionar flecha</string>

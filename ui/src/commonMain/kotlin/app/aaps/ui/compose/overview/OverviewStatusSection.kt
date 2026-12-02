@@ -7,21 +7,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -29,8 +22,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
@@ -43,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -51,12 +41,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.LocalClientRole
-import app.aaps.core.ui.compose.LongOrShort
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.preference.PreferenceSheetContent
@@ -67,7 +55,6 @@ import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
 import app.aaps.ui.compose.overview.statusLights.StatusItem
 import app.aaps.ui.compose.overview.statusLights.StatusSectionContent
-import app.aaps.ui.compose.overview.chips.SensitivityUiState
 
 /**
  * @see OverviewStatusSectionCollapsedPreview
@@ -89,11 +76,10 @@ fun OverviewStatusSection(
     statusLightsDef: PreferenceSubScreenDef,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
-    sensitivity: SensitivityUiState = SensitivityUiState(),
     modifier: Modifier = Modifier
 ) {
     val items = listOfNotNull(cannulaStatus, insulinStatus, sensorStatus, batteryStatus)
-    if (items.isEmpty() && !sensitivity.hasProfileValues) return
+    if (items.isEmpty()) return
     val compactItems = items.filter { it.compactAge || (it.compactLevel && it.level != null) }
 
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
@@ -108,55 +94,61 @@ fun OverviewStatusSection(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (!expanded || items.isEmpty()) {
-                CompactOverviewStatus(
-                    items = compactItems,
-                    sensitivity = sensitivity,
-                    canExpand = items.isNotEmpty(),
-                    onExpand = { onExpandedChange(true) }
-                )
-            } else Row(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = stringResource(CoreUiStrings.status),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onExpandedChange(false) }
-                )
-                IconButton(
-                    onClick = { showSettingsSheet = true },
-                    modifier = Modifier.size(32.dp)
-                ) {
+                if (expanded) {
+                    Text(
+                        text = stringResource(CoreUiStrings.status),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onExpandedChange(false) }
+                    )
+                    IconButton(
+                        onClick = { showSettingsSheet = true },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = stringResource(CoreUiStrings.settings),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = stringResource(CoreUiStrings.settings),
+                        imageVector = Icons.Filled.ExpandLess,
+                        contentDescription = stringResource(CoreUiStrings.collapse),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.clickable { onExpandedChange(false) }
+                    )
+                } else {
+                    // The ages are short, so all of them fit on one line on most screens. The line
+                    // wraps where they do not.
+                    CompactStatusItems(
+                        items = compactItems,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onExpandedChange(true) }
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.ExpandMore,
+                        contentDescription = stringResource(CoreUiStrings.expand),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clickable { onExpandedChange(true) }
                     )
                 }
-                Icon(
-                    imageVector = Icons.Filled.ExpandLess,
-                    contentDescription = stringResource(CoreUiStrings.collapse),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable { onExpandedChange(false) }
-                )
             }
 
             AnimatedVisibility(
-                visible = expanded && items.isNotEmpty(),
+                visible = expanded,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (sensitivity.hasProfileValues) {
-                        DynamicValuesBlock(state = sensitivity, modifier = Modifier.fillMaxWidth())
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    }
                     // Each button also needs this phone's role to allow what it opens (the master would refuse it).
                     val role = LocalClientRole.current
                     StatusSectionContent(
@@ -191,87 +183,6 @@ fun OverviewStatusSection(
     }
 }
 
-/** Equipment stays on the left; both APS values stay together on the right. */
-@Composable
-internal fun CompactOverviewStatus(
-    items: List<StatusItem>,
-    sensitivity: SensitivityUiState,
-    canExpand: Boolean,
-    onExpand: () -> Unit
-) {
-    if (!sensitivity.hasProfileValues) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LongOrShort(
-                long = { CompactStatusItems(items, shortAge = false) },
-                short = { CompactStatusItems(items, shortAge = true) },
-                modifier = Modifier.weight(1f).clickable(enabled = canExpand, onClick = onExpand)
-            )
-            if (canExpand) StatusExpandButton(onExpand)
-        }
-        return
-    }
-
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Large accessibility fonts and very narrow split-screen panes need a vertical fallback.
-        val stack = maxWidth / LocalDensity.current.fontScale < 280.dp
-        if (stack || items.isEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (items.isNotEmpty()) {
-                    CompactEquipment(items, Modifier.fillMaxWidth().clickable(onClick = onExpand))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    DynamicValuesBlock(sensitivity, Modifier.weight(1f))
-                    if (canExpand) StatusExpandButton(onExpand)
-                }
-            }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactEquipment(items, Modifier.weight(0.54f).clickable(onClick = onExpand))
-                VerticalDivider(Modifier.height(42.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                Box(modifier = Modifier.weight(0.46f)) {
-                    DynamicValuesBlock(sensitivity, Modifier.fillMaxWidth().padding(end = if (canExpand) 24.dp else 0.dp))
-                    if (canExpand) {
-                        Box(Modifier.align(Alignment.BottomEnd)) { StatusExpandButton(onExpand) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatusExpandButton(onExpand: () -> Unit) {
-    IconButton(onClick = onExpand, modifier = Modifier.size(24.dp)) {
-        Icon(Icons.Filled.ExpandMore, contentDescription = stringResource(CoreUiStrings.expand))
-    }
-}
-
-@Composable
-private fun CompactEquipment(items: List<StatusItem>, modifier: Modifier) {
-    // Pair an age-only item with a level-bearing item when possible. This keeps
-    // the reservoir and battery values from competing for one narrow row.
-    val first = items.firstOrNull()
-    val companion = first?.let { head ->
-        items.drop(1).firstOrNull { (it.compactLevel && it.level != null) != (head.compactLevel && head.level != null) }
-            ?: items.getOrNull(1)
-    }
-    val firstRow = listOfNotNull(first, companion)
-    val secondRow = items.filter { item -> firstRow.none { it === item } }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        listOf(firstRow, secondRow).filter { it.isNotEmpty() }.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                row.forEach { item ->
-                    val length = (if (item.compactAge) item.ageShort.length else 0) +
-                        (if (item.compactLevel) item.level?.length ?: 0 else 0) + 4
-                    CompactStatusItem(item = item, age = item.ageShort,
-                        modifier = Modifier.weight(length.coerceAtLeast(4).toFloat()), fitToWidth = true)
-                }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StatusLightsSettingsBottomSheet(
@@ -290,39 +201,38 @@ private fun StatusLightsSettingsBottomSheet(
 
 @Composable
 internal fun StatusLightsSettingsContent(settingsDef: PreferenceSubScreenDef) {
-    Column(
-        modifier = Modifier
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 24.dp)
-    ) {
-        Text(
-            text = stringResource(CoreUiStrings.statuslights),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
-        )
-
-        // Multiple group subscreens → one expandable card each (collapsed by default), matching the
-        // main Settings screen's look. Shared renderer; groups are the SSOT in BuiltInSearchables.
-        PreferenceSheetContent(settingsDef = settingsDef)
-    }
+    // Multiple group subscreens → one expandable card each (collapsed by default), matching the
+    // main Settings screen's look. Shared renderer; groups are the SSOT in BuiltInSearchables.
+    // It scrolls itself, so the title goes in its header rather than a scrolling column around it.
+    PreferenceSheetContent(
+        settingsDef = settingsDef,
+        modifier = Modifier.padding(bottom = 24.dp),
+        header = {
+            Text(
+                text = stringResource(CoreUiStrings.statuslights),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+            )
+        }
+    )
 }
 
 @Composable
-private fun CompactStatusItems(items: List<StatusItem>, shortAge: Boolean) {
+private fun CompactStatusItems(items: List<StatusItem>, modifier: Modifier = Modifier) {
     FlowRow(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         items.forEach { item ->
-            CompactStatusItem(item = item, age = if (shortAge) item.ageShort else item.age)
+            CompactStatusItem(item = item)
         }
     }
 }
 
 @Composable
-private fun CompactStatusItem(item: StatusItem, age: String, modifier: Modifier = Modifier, fitToWidth: Boolean = false) {
+private fun CompactStatusItem(item: StatusItem) {
     val showAge = item.compactAge
     val showLevel = item.compactLevel && item.level != null
     if (!showAge && !showLevel) return
@@ -349,39 +259,35 @@ private fun CompactStatusItem(item: StatusItem, age: String, modifier: Modifier 
         verticalAlignment = Alignment.CenterVertically,
         // Merged so the icon's name, the values and the severity are one item. The description adds
         // only the severity, because on a merging node it sits before the children rather than
-        // replacing them: "Critical, Cannula, 3d 50%".
-        modifier = modifier.then(if (severity != null) {
+        // replacing them: "Critical, Cannula, 3d5h 50%".
+        modifier = if (severity != null) {
             Modifier.semantics(mergeDescendants = true) { contentDescription = severity }
         } else {
             Modifier.semantics(mergeDescendants = true) { }
-        })
+        }
     ) {
         Icon(
             imageVector = item.icon,
             contentDescription = item.label,
-            modifier = Modifier.size(if (fitToWidth) 18.dp else 20.dp),
+            modifier = Modifier.size(20.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.width(2.dp))
-        val values = buildAnnotatedString {
-            if (showAge) {
-                withStyle(SpanStyle(color = ageColor)) {
-                    append(age)
+        Text(
+            text = buildAnnotatedString {
+                if (showAge) {
+                    withStyle(SpanStyle(color = ageColor)) {
+                        append(item.age)
+                    }
                 }
-            }
-            if (showLevel) {
-                withStyle(SpanStyle(color = levelColor)) {
-                    if (showAge) append(" ")
-                    append(item.level)
+                if (showLevel) {
+                    withStyle(SpanStyle(color = levelColor)) {
+                        if (showAge) append(" ")
+                        append(item.level)
+                    }
                 }
-            }
-        }
-        if (fitToWidth) {
-            BasicText(text = values, modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                maxLines = 1, softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp,
-                    maxFontSize = MaterialTheme.typography.bodyMedium.fontSize, stepSize = 1.sp))
-        } else Text(text = values, style = MaterialTheme.typography.bodyMedium)
+            },
+            style = MaterialTheme.typography.bodyMedium
+        )
     }
 }

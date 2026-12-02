@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 TEXT_TYPES = {"string", "plurals", "string-array"}
-SKIP = {".git", "build", "legacy-snapshot", "legacy-source", ".gradle"}
+SKIP = {".git", "build", "legacy-snapshot", "legacy-source", ".gradle", "_disabled"}
 FORMAT = re.compile(r"%(?:(\d+)\$)?[-#+0,(<]*\d*(?:\.\d+)?([bBhHsScCdoxXeEfgGaAtT%nt])")
 LATIN = re.compile(r"[A-Za-z]{2,}")
 CYRILLIC = re.compile(r"[\u0400-\u04ff]")

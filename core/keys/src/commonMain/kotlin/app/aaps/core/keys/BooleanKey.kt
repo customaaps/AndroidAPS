@@ -258,6 +258,11 @@ enum class BooleanKey(
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
 
+    // Simple Mode uploads with no switch, and that is the decision, not an oversight: `defaultedBySM`
+    // hides the row and `hideParentScreenIfHidden` takes the whole Data choices screen with it. Two
+    // separate reviews have read this as a bug and proposed dropping the flags - please do not.
+    // The stored value is still honoured: both FabricPrivacyImpl classes read the raw KeyValueStore,
+    // not `Preferences.get`, so an opt-out made in Advanced mode keeps working back in Simple Mode.
     MaintenanceEnableFabric("enable_fabric2", true, KeysStrings.pref_title_maintenance_enable_fabric, defaultedBySM = true, hideParentScreenIfHidden = true),
 
     // Master-only (not a follower client): unattended settings export backs up the local config, which on a
@@ -273,11 +278,18 @@ enum class BooleanKey(
 
     SmsAllowRemoteCommands("smscommunicator_remotecommandsallowed", false, KeysStrings.pref_title_sms_allow_remote_commands),
     SmsEnableOtp(
-        "smscommunicator_enable_otp", true,
+        "smscommunicator_enable_otp", false,
         KeysStrings.smscommunicator_otp_enabled, KeysStrings.smscommunicator_otp_enabled_summary,
         platforms = AppPlatform.ANDROID_ONLY, dependency = SmsAllowRemoteCommands
     ),
     SmsReportPumpUnreachable("smscommunicator_report_pump_unreachable", true, KeysStrings.pref_title_sms_report_pump_unreachable, KeysStrings.pref_summary_sms_report_pump_unreachable),
+    SmsNotifyProfileChange(
+        key = "smscommunicator_notify_profile_change",
+        defaultValue = false,
+        title = KeysStrings.pref_title_sms_notify_profile_change,
+        summary = KeysStrings.pref_summary_sms_notify_profile_change,
+        showInNsClientMode = false
+    ),
 
     VirtualPumpStatusUpload("virtualpump_uploadstatus", false, KeysStrings.pref_title_virtual_pump_status_upload, showInNsClientMode = false),
     // Hardened mode forces the upload and accept settings to their defaults (upload on, accept off) and hides them,

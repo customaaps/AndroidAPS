@@ -2679,6 +2679,10 @@ class PersistenceLayerImpl(
         repository.getApsResultVariableSens(start, end).mapNotNull { row -> row.variableSens?.let { PersistenceLayer.VariableSensitivity(row.timestamp, it) } }
     }
 
+    override suspend fun getLoopSensitivities(start: Long, end: Long): List<PersistenceLayer.LoopSensitivity> = withContext(aapsIoDispatcher) {
+        repository.getApsResultVariableSens(start, end).map { row -> PersistenceLayer.LoopSensitivity(row.timestamp, row.variableSens) }
+    }
+
     private val nonFiniteFieldRegex = Regex("(\\w+)=(NaN|Infinity|-Infinity)\\b")
 
     // Diagnostic only — must never let a reporting failure block persistence of the APSResult, so the whole
@@ -2708,7 +2712,9 @@ class PersistenceLayerImpl(
 
     override suspend fun insertOrUpdateApsResult(apsResult: APSResult): PersistenceLayer.TransactionResult<APSResult> = withContext(aapsIoDispatcher) {
         try {
-            reportNonFiniteRtFields(apsResult)
+            // A client only stores what the master calculated and already reported. Reporting it again adds
+            // nothing, and it would send the master's data, often a child's, from the phone of a follower.
+            if (!config.AAPSCLIENT) reportNonFiniteRtFields(apsResult)
             val result = repository.runTransactionForResultSuspend(InsertOrUpdateApsResultTransaction(apsResult.toDb()))
             val transactionResult = PersistenceLayer.TransactionResult<APSResult>()
             // Identity only: the entity's toString holds all seven JSON columns, several KB per loop run

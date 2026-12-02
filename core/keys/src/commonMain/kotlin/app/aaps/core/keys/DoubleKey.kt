@@ -85,7 +85,16 @@ enum class DoubleKey(
         key = "fill_button3", defaultValue = 0.0, min = 0.0, max = 20.0, title = KeysStrings.pref_title_fill_button_3, defaultedBySM = true,
         unitType = UnitType.INSULIN, visibility = ElementVisibility.REFILLING_CAPABLE
     ),
-    SafetyMaxBolus(key = "treatmentssafety_maxbolus", defaultValue = 3.0, min = 0.1, max = 60.0, title = KeysStrings.pref_title_max_bolus, unitType = UnitType.INSULIN, sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)),
+    SafetyMaxBolus(
+        key = "treatmentssafety_maxbolus",
+        defaultValue = 3.0,
+        min = 0.1,
+        max = 60.0,
+        title = KeysStrings.pref_title_max_bolus,
+        summary = KeysStrings.treatmentssafety_maxbolus_summary,
+        unitType = UnitType.INSULIN,
+        sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
+    ),
     ApsMaxBasal(
         key = "openapsma_max_basal",
         defaultValue = 1.0,
@@ -289,22 +298,23 @@ enum class DoubleKey(
         key = "openapsama_smb_delivery_ratio_bg_range",
         defaultValue = 0.0,
         min = 0.0,
-        max = 100.0,
+        max = 180.0,
         title = KeysStrings.pref_title_smb_delivery_ratio_bg_range,
         summary = KeysStrings.openapsama_smb_delivery_ratio_bg_range_summary,
         defaultedBySM = true,
-        unitType = UnitType.DOUBLE,
+        // min and max are mg/dL; the stored number is below 10 for mmol/L (see UnitType.GLUCOSE_RANGE)
+        unitType = UnitType.GLUCOSE_RANGE,
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
     ApsAutoIsfPpWeight(
         key = "pp_ISF_weight",
         defaultValue = 0.0,
         min = 0.0,
-        max = 0.15,
+        max = 1.0,
         title = KeysStrings.pref_title_pp_weight,
         summary = KeysStrings.openapsama_pp_ISF_weight_summary,
         defaultedBySM = true,
-        unitType = UnitType.DOUBLE_3,
+        unitType = UnitType.DOUBLE_2, // 0.01 slider increments, two decimal places
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
     ApsAutoIsfDuraWeight(
