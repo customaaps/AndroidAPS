@@ -103,4 +103,5 @@
     <string name="fslCal_Offset_title">Смещение калибровки Libre относительно капиллярной ГК (как в xDrip)</string>
     <string name="fslCal_Slope_title">Наклон калибровки Libre относительно капиллярной ГК (как в xDrip)</string>
     <string name="fsl_exp1_factor_title">Коэффициент экспоненциального сглаживания Libre 1-го порядка</string>
+    <string name="dynisf_settings_title">DynamicISF</string>
 </resources>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sibionics">Sibionics (нативный)</string>
+    <string name="description_source_sibionics">Прямое подключение к передатчикам Sibionics по BLE. Рекомендуемый способ калибровки в AAPS — линейная калибровка; по умолчанию используется штатный алгоритм сенсора. Не включайте калиброванный алгоритм сенсора одновременно с линейной калибровкой: поправки сложатся.</string>
+    <string name="sibionics_sensor_error">Ошибка сенсора Sibionics</string>
+    <string name="sibionics_sensor_expired">Срок сенсора Sibionics истёк</string>
+    <string name="sibionics_signal_lost">Потерян сигнал Sibionics</string>
+    <string name="sibionics_duplicate_source">Sibionics передаёт данные, и одновременно включён источник Si App. Одно и то же измерение может попасть дважды. Отключите один из двух источников.</string>
+    <string name="sibionics_qr_payload">QR-код сенсора или серийный номер</string>
+    <string name="sibionics_ble_address">BLE-адрес передатчика</string>
+    <string name="sibionics_variant">Тип сенсора</string>
+    <string name="sibionics_variant_eu">Sibionics GS1 EU</string>
+    <string name="sibionics_variant_hematonix">Hematonix</string>
+    <string name="sibionics_variant_chinese">Sibionics GS1 CN</string>
+    <string name="sibionics_variant_sibionics2">Sibionics 2</string>
+    <string name="sibionics_variant_gs3">Sibionics GS3</string>
+    <string name="sibionics_setup_title">Подключить передатчик Sibionics</string>
+    <string name="sibionics_scan">Поиск передатчиков</string>
+    <string name="sibionics_scan_started">Идёт поиск передатчиков Sibionics</string>
+    <string name="sibionics_scan_permission_denied">Нет разрешения на поиск Bluetooth-устройств</string>
+    <string name="sibionics_qr_failed">Не удалось прочитать QR-код на этом изображении</string>
+    <string name="sibionics_bluetooth_unavailable">Bluetooth недоступен</string>
+    <string name="sibionics_qr_from_gallery">QR-код из галереи</string>
+    <string name="sibionics_pair">Подключить и запустить</string>
+    <string name="sibionics_algorithm_selection">Алгоритм сенсора (дополнительно)</string>
+    <string name="sibionics_algorithm_selection_summary">Калиброванные режимы используют встроенную калибровку сенсора. Не сочетайте их с линейной калибровкой AAPS: поправки сложатся. Оставьте алгоритм по умолчанию и калибруйте в AAPS.</string>
+    <string name="sibionics_sensitivity_override">Переопределение чувствительности (дополнительно)</string>
+    <string name="sibionics_auto_reset_days">Автосброс (Sibionics 2)</string>
+    <string name="sibionics_auto_reset_22">Около 22-го дня</string>
+    <string name="sibionics_auto_reset_off">Выкл.</string>
+    <string name="sibionics_auto_reset_summary">Сбрасывает передатчик Sibionics 2 около 22-го дня, предпочитая ровный участок глюкозы. Если выключено, защитный сброс всё равно выполняется до истечения срока. Для других типов сенсоров настройка не действует.</string>
+    <string name="sibionics_reset_reminder_text">Точка сброса сенсора наступит примерно через %1$d ч. Сбросьте его вовремя, чтобы он продолжал работать.</string>
+    <string name="sibionics_reset_now">Сбросить сейчас</string>
+    <string name="sibionics_reset_postpone">Отложить на 2 часа</string>
+    <string name="sibionics_permission_bluetooth_title">Bluetooth</string>
+    <string name="sibionics_permission_bluetooth_description">Нужно для поиска и подключения к передатчику Sibionics</string>
+    <string name="sibionics_paired_sensors">Подключённые сенсоры</string>
+    <string name="sibionics_activate">Активировать</string>
+    <string name="sibionics_active">активен</string>
+    <string name="sibionics_qr_unsupported">Это не поддерживаемый код Sibionics</string>
+    <string name="sibionics_variant_mismatch">Код не совпадает с выбранным типом сенсора</string>
+</resources>

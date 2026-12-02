@@ -320,4 +320,5 @@
     <string name="a11y_otp_qr_code">QR код для создания одноразового пароля</string>
     <string name="permission_sms_title">SMS</string>
     <string name="permission_sms_description">Приложению требуется разрешение SMS для удаленного управления через текстовые сообщения</string>
+    <string name="authorized_clients_secret_not_stored">Телефон не смог сохранить секрет подключения, поэтому клиент не добавлен. PIN-код или QR-код для него не сработают. Подробности в логе AAPS.</string>
 </resources>

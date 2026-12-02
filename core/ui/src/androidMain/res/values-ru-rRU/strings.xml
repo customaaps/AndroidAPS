@@ -1003,7 +1003,7 @@
     <!-- About -->
     <string name="cta_dont_kill_my_app_info">Не останавливать приложение?</string>
     <string name="fabric_upload_disabled">Загрузка журналов сбоя на сервер отключена!</string>
-    <string name="about_link_urls">\n\nDocumentation:\nhttps://wiki.aaps.app\n\nFacebook:\nhttps://www.facebook.com/groups/AndroidAPSUsers</string>
+    <string name="about_link_urls">\n\nДокументация:\nhttps://wiki.aaps.app\n\nFacebook:\nhttps://www.facebook.com/groups/AndroidAPSUsers</string>
     <plurals name="days">
         <item quantity="one">%1$d день</item>
         <item quantity="few">%1$d дня</item>
@@ -1221,17 +1221,8 @@
 
     <string name="units_label">единицы</string>
     <string name="ble_not_supported_or_not_paired">Bluetooth Low Energy не поддерживается или устройство не сопряжено.</string>
-    <string name="cr_short">CR</string>
     <string name="cr_profile">CR профиля: %1$.1f г/Ед</string>
     <string name="cr_used">Использованный CR: %1$.1f г/Ед</string>
-    <string name="overview_profile_to_used">%1$s: в профиле %2$s; использовано %3$s</string>
     <string name="eat_reminder_set_duration" comment="The length of the eat reminder the user set. %1$s=length with unit. Example: Set: 20 min">Установлено: %1$s</string>
     <string name="basal_shortname" comment="Short label for Basal, used in graph labels">BAS</string>
-    <string name="acceIsf_shortname">acISF</string>
-    <string name="bgIsf_shortname">bgISF</string>
-    <string name="ppIsf_shortname">ppISF</string>
-    <string name="driftIsf_shortname">drISF</string>
-    <string name="duraIsf_shortname">duISF</string>
-    <string name="finalIsf_shortname">fISF</string>
-    <string name="iobThEffective_shortname">IOBth</string>
 </resources>

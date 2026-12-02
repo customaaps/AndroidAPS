@@ -1281,15 +1281,6 @@
     <string name="prefs_range_title">Range for visualization</string>
     <string name="pump_stopped_bolus" comment="%1$s=insulin given, with unit. Example: 0.30 U">The pump stopped the bolus after %1$s. Check the pump before the next bolus.</string>
     <string name="secrets_not_protected">No system key store was found on this computer. The keys that protect your settings and the pairing with the master are kept in files next to the data, so anyone who gets a copy of your files gets them too. On Linux, install and start a keyring (for example GNOME Keyring or KWallet), then start AAPS again.</string>
-    <string name="cr_short">CR</string>
     <string name="cr_profile">Profile CR: %1$.1f g/U</string>
     <string name="cr_used">CR used: %1$.1f g/U</string>
-    <string name="overview_profile_to_used">%1$s: profile %2$s; used %3$s</string>
-    <string name="acceIsf_shortname">acISF</string>
-    <string name="bgIsf_shortname">bgISF</string>
-    <string name="ppIsf_shortname">ppISF</string>
-    <string name="driftIsf_shortname">drISF</string>
-    <string name="duraIsf_shortname">duISF</string>
-    <string name="finalIsf_shortname">fISF</string>
-    <string name="iobThEffective_shortname">IOBth</string>
 </resources>
