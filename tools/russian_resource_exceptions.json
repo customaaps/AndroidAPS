@@ -60,11 +60,6 @@
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {
-    "resource": "core/ui/src/androidMain/res/values/basal_shortname",
-    "text": "BAS",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
     "resource": "core/ui/src/androidMain/res/values/bg_mgdl",
     "text": "%1$d mg/dL",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
@@ -77,11 +72,6 @@
   {
     "resource": "core/ui/src/androidMain/res/values/bgi_shortname",
     "text": "-BGI",
-    "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
-  },
-  {
-    "resource": "core/ui/src/androidMain/res/values/cr_short",
-    "text": "CR",
     "reason": "Abbreviation, abbreviated unit, product/protocol name or fixed technical format; preserved by user request."
   },
   {

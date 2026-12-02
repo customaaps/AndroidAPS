@@ -10,10 +10,10 @@ package app.aaps.desktop.shell.config
  */
 object GeneratedBuildInfo {
 
-    const val VERSION: String = "4.0.0"
+    const val VERSION: String = "4.0.1"
 
     /** Short commit and date, the same shape Android reports as "Build:". */
-    const val BUILD: String = "54a51d3-2026.11.29"
+    const val BUILD: String = "4.0.0-1363-g6937a3a-2026.12.02"
 
     /** "Desktop" or "iOS". Android does not set one, and shows no platform line. */
     const val PLATFORM: String = "Desktop"
@@ -25,4 +25,13 @@ object GeneratedBuildInfo {
      * directory it uses, so two clients never share one database.
      */
     const val CLIENT: Int = 1
+
+    /** Short commit, the same value Android reports as `BuildConfig.HEAD`. */
+    const val HEAD: String = "unknown"
+
+    /** Clone URL this was built from. Shorten it with `gitRemoteShort` before showing it. */
+    const val REMOTE: String = "unknown"
+
+    /** True only if the working tree had no uncommitted changes when this was built. */
+    const val COMMITTED: Boolean = false
 }
