@@ -52,3 +52,6 @@ ios/app/Version.xcconfig
 # Modules parked outside the build (Boost, Apex driver and their tests/assets).
 # Kept locally for reference only; never publish.
 /_disabled/
+
+# Signing material: this repository is public
+/signing.properties
