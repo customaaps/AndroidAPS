@@ -1,6 +1,6 @@
 # libs.versions.toml
 [versions]
-gradlePlugin = "8.9.1"
+gradlePlugin = "9.5.3"
 googleServices = "4.4.2"
 kotlin = "2.1.20"
 wearable = "2.9.0"
